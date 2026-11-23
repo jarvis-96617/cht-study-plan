@@ -46,9 +46,15 @@
       padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 12px;
       border-bottom: 1px solid var(--line);
     }
-    .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .brand { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .brand-left { display: flex; align-items: center; gap: 10px; }
     .brand img { width: 34px; height: 34px; border-radius: 10px; box-shadow: 0 1px 4px rgba(47,64,88,0.18); }
     .brand h1 { font-size: 17px; font-weight: 700; margin: 0; letter-spacing: 0.5px; color: var(--navy); }
+    .exam-badge {
+      font-size: 11px; font-weight: 600; color: var(--green-deep);
+      background: var(--green-bg); padding: 4px 9px; border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
 
     .tabs { display: flex; gap: 2px; background: #ebe8e1; padding: 3px; border-radius: 14px; }
     .tab {
@@ -77,13 +83,13 @@
     }
 
     /* ===== 清單與卡片 ===== */
-    .list-container { padding: 14px; padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
+    .list-container { padding: 14px; padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); max-width: 720px; margin: 0 auto; }
     .card {
       background: var(--card); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px;
       border: 1px solid var(--line);
       box-shadow: 0 1px 3px rgba(47,64,88,0.06), 0 6px 14px -8px rgba(47,64,88,0.12);
     }
-    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; flex-wrap: wrap; }
     .subject { font-size: 11.5px; background: var(--slate-bg); color: var(--navy-soft); padding: 3px 9px; border-radius: 999px; font-weight: 600; }
     .date-time { font-size: 11px; color: var(--text-light); font-variant-numeric: tabular-nums; }
     .card-title { font-size: 14px; font-weight: 700; margin: 0 0 10px 0; line-height: 1.5; color: var(--navy); }
@@ -92,7 +98,7 @@
     .card.done .card-title { color: var(--text-light); font-weight: 600; text-decoration: line-through; text-decoration-color: var(--slate); }
     .card.done .subject { background: var(--green-bg); color: var(--green-deep); }
 
-    .controls { display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
+    .controls { display: flex; justify-content: flex-end; gap: 8px; align-items: center; flex-wrap: wrap; }
     .btn {
       padding: 8px 14px; font-size: 12.5px; border: none; border-radius: 999px; cursor: pointer;
       font-weight: 600; font-family: inherit; transition: transform 0.1s, filter 0.15s;
@@ -122,11 +128,15 @@
     .btn-delay { background: var(--clay-bg); color: var(--clay); }
     .btn-undelay { background: var(--slate-bg); color: var(--navy-soft); }
     .btn-done { background: var(--green); color: #fff; }
+    .btn-reschedule { background: var(--navy); color: #fff; }
 
-    /* 延遲時的時間選擇器 */
+    /* 延遲時的時間選擇器與同週智慧改期面板 */
+    .delay-panel {
+      background: var(--amber-bg); padding: 10px 12px; border-radius: 12px; margin-bottom: 10px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
     .time-picker {
       display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12.5px; color: var(--navy-soft);
-      background: var(--amber-bg); padding: 8px 10px; border-radius: 12px; margin-bottom: 10px;
     }
     .time-picker select {
       text-align: center; text-align-last: center;
@@ -134,6 +144,26 @@
       padding: 5px 6px; min-width: 46px; color: var(--navy); background-color: #fffdf8;
       font-family: inherit; font-variant-numeric: tabular-nums;
       appearance: none; -webkit-appearance: none;
+    }
+    .reschedule-box {
+      border-top: 1px dashed #dfcaa3; padding-top: 8px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .reschedule-title {
+      font-size: 12px; font-weight: 700; color: var(--amber);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .reschedule-hint {
+      font-size: 11px; color: var(--navy-soft); line-height: 1.4;
+    }
+    .reschedule-row {
+      display: flex; gap: 6px; align-items: center;
+    }
+    .reschedule-row select {
+      flex: 1; min-width: 0;
+      border: 1px solid #d8c39b; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+      padding: 7px 8px; color: var(--navy); background-color: #fffdf8;
+      font-family: inherit;
     }
 
     .empty { text-align: center; color: var(--text-light); font-size: 13px; padding: 48px 0; }
@@ -143,7 +173,7 @@
 
     #loading { text-align: center; padding: 16px; font-size: 13px; color: var(--text-light); display: none; }
 
-    .tab:focus-visible, .btn:focus-visible, .time-picker select:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    .tab:focus-visible, .btn:focus-visible, .time-picker select:focus-visible, .reschedule-row select:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
@@ -151,8 +181,11 @@
 
 <div class="header">
   <div class="brand">
-    <img src="icon.png" alt="">
-    <h1>中華電信讀書進度</h1>
+    <div class="brand-left">
+      <img src="icon.png" alt="">
+      <h1>中華電信讀書進度</h1>
+    </div>
+    <span class="exam-badge" id="exam-countdown">考試 1/31</span>
   </div>
   <div class="tabs">
     <button class="tab active" data-target="todo">未完成 <span id="count-todo">0</span></button>
@@ -161,7 +194,7 @@
   </div>
   <div class="progress-container">
     <div class="progress-label">
-      <span>總進度</span>
+      <span>總進度（不含建議不讀）</span>
       <b id="progress-text">0 / 0</b>
     </div>
     <div class="progress-bar"><div class="progress-track"><div class="progress-fill" id="progress-fill" style="width: 0%;"></div></div></div>
@@ -188,39 +221,161 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbz3PM_iuR90RG-FhmGe_tC-
 
 let tasks = [];
 
+// 每日可用讀書分鐘數規則（0=日, 1=一, 2=二, 3=三, 4=四, 5=五, 6=六）
+const WEEKLY_CAPACITY_MIN = { 0: 180, 1: 120, 2: 120, 3: 120, 4: 60, 5: 0, 6: 180 };
+// 國定假日休假排除（YYYY/MM/DD）
+const HOLIDAYS = new Set(['2026/12/25', '2026/12/26', '2026/12/27', '2026/12/31', '2027/01/31']);
+
+function getDailyCapacity(dateStr) {
+  if (!dateStr || HOLIDAYS.has(dateStr)) return 0;
+  const dt = parseDateObj(dateStr);
+  if (!dt) return 0;
+  return WEEKLY_CAPACITY_MIN[dt.getDay()] || 0;
+}
+
+// 解析「2小時15分」「50分鐘」為分鐘數
+function parseDurationMin(str) {
+  if (!str) return 0;
+  const s = String(str);
+  let total = 0;
+  const hMatch = s.match(/(\d+)\s*小時/);
+  const mMatch = s.match(/(\d+)\s*分/);
+  if (hMatch) total += parseInt(hMatch[1], 10) * 60;
+  if (mMatch) total += parseInt(mMatch[1], 10);
+  return total;
+}
+
+function formatMinutes(min) {
+  if (min <= 0) return '0分';
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  if (h > 0 && m > 0) return `${h}h${m}m`;
+  if (h > 0) return `${h}h`;
+  return `${m}m`;
+}
+
+function parseDateObj(raw) {
+  if (!raw) return null;
+  const str = String(raw).trim();
+  const mt = str.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
+  if (mt) return new Date(+mt[1], +mt[2] - 1, +mt[3]);
+  const dt = new Date(str);
+  return isNaN(dt) ? null : new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+}
+
+function toYMD(dt) {
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const d = String(dt.getDate()).padStart(2, '0');
+  return `${y}/${m}/${d}`;
+}
+
+// 日期格式：2026/10/13 → 10/13 （二）
+function formatDate(raw) {
+  if (!raw) return '無指定日期';
+  const dt = parseDateObj(raw);
+  if (!dt) return String(raw);
+  const wd = '日一二三四五六'[dt.getDay()];
+  return `${dt.getMonth() + 1}/${dt.getDate()} （${wd}）`;
+}
+
+// 取得某任務所屬同一週（週一 ～ 週日）的智慧調度建議清單
+function getSameWeekSuggestions(task) {
+  const baseDate = parseDateObj(task.date) || new Date(2026, 10, 24);
+  const day = baseDate.getDay(); // 0(日)~6(六)
+  const diffToMon = (day === 0) ? -6 : (1 - day);
+  const monday = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + diffToMon);
+
+  const taskDuration = parseDurationMin(task.time);
+  // 扣除已看進度的剩餘時間（若有紀錄）
+  const watchedMin = (parseInt(task.h) || 0) * 60 + (parseInt(task.m) || 0);
+  const remainMin = Math.max(10, taskDuration - watchedMin);
+
+  // 計算每天目前已排程「未完成」總分鐘數
+  const usedByDate = {};
+  tasks.forEach(x => {
+    if (x.id === task.id) return;
+    if (x.status === 'todo' && x.date) {
+      const dKey = toYMD(parseDateObj(x.date));
+      usedByDate[dKey] = (usedByDate[dKey] || 0) + parseDurationMin(x.time);
+    }
+  });
+
+  const options = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+    const ymd = toYMD(d);
+    const wd = '日一二三四五六'[d.getDay()];
+    const cap = getDailyCapacity(ymd);
+    const used = usedByDate[ymd] || 0;
+    const free = cap - used;
+    const isSameDay = (ymd === toYMD(baseDate));
+
+    let tag = '';
+    let score = free - remainMin; // 越高越寬裕
+    if (HOLIDAYS.has(ymd)) {
+      tag = '休假/考試日（不建議）';
+      score -= 1000;
+    } else if (cap === 0) {
+      tag = '週五休息日（可當緩衝備案）';
+      score -= 300;
+    } else if (free >= remainMin) {
+      tag = `★ 推薦｜剩餘 ${formatMinutes(free)} 空檔`;
+      score += 500;
+    } else if (free > 0) {
+      tag = `可微超｜剩餘 ${formatMinutes(free)}（上限 ${formatMinutes(cap)}）`;
+      score += 100;
+    } else {
+      tag = `已排滿 ${formatMinutes(used)}/${formatMinutes(cap)}`;
+      score -= 100;
+    }
+
+    if (isSameDay) tag += ' [原定日]';
+
+    options.push({
+      ymd,
+      label: `${d.getMonth() + 1}/${d.getDate()}（${wd}）— ${tag}`,
+      score,
+      free,
+      cap,
+      isHoliday: HOLIDAYS.has(ymd)
+    });
+  }
+
+  // 依推薦程度排序，將最佳建議排在最前面
+  options.sort((a, b) => b.score - a.score);
+  return { options, remainMin };
+}
+
+function updateCountdown() {
+  const examDate = new Date(2027, 0, 31);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const diffDays = Math.ceil((examDate - today) / (1000 * 60 * 60 * 24));
+  const el = document.getElementById('exam-countdown');
+  if (el) {
+    el.textContent = diffDays > 0 ? `距 1/31 考試 ${diffDays} 天` : '考試日 1/31';
+  }
+}
+
 // 輔助函數：用來產生 00~59 的選單選項
 function getOptions(max, selectedValue) {
   let opts = '';
   for(let i = 0; i <= max; i++) {
     let padded = i.toString().padStart(2, '0');
-    // 使用 == 確保數字與字串型態都能正確比對
     let isSelected = (i == selectedValue) ? 'selected' : ''; 
     opts += `<option value="${i}" ${isSelected}>${padded}</option>`;
   }
   return opts;
 }
 
-// 日期格式：2026/10/13 → 10/13 （二）
-function formatDate(raw) {
-  if (!raw) return '';
-  const str = String(raw);
-  let y, m, d;
-  const mt = str.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})$/);
-  if (mt) { y = +mt[1]; m = +mt[2]; d = +mt[3]; }
-  else {
-    const dt = new Date(str); // 例如 Sheets 傳來的 ISO 格式
-    if (isNaN(dt)) return str;
-    y = dt.getFullYear(); m = dt.getMonth() + 1; d = dt.getDate();
-  }
-  const wd = '日一二三四五六'[new Date(y, m - 1, d).getDay()];
-  return `${m}/${d} （${wd}）`;
-}
-
 async function loadData() {
   document.getElementById('loading').style.display = 'block';
   try {
     const res = await fetch(API_URL);
-    tasks = await res.json();
+    const rawTasks = await res.json();
+    // 過濾掉「建議不用讀」的項目（僅顯示需要讀的 todo / delayed / done）
+    tasks = rawTasks.filter(t => t.status === 'todo' || t.status === 'delayed' || t.status === 'done');
     render();
   } catch(e) {
     alert("讀取資料失敗，請確認網路與網址");
@@ -233,17 +388,38 @@ const STATUS_LABEL = { todo: '未完成', delayed: '延遲', done: '已完成' }
 let undoStack = [], redoStack = [];
 
 // 實際套用狀態並同步雲端
-async function applyStatus(id, newStatus) {
+async function applyStatus(id, newStatus, newDate = null) {
   const t = tasks.find(x => x.id === id);
+  if (!t) return;
   t.status = newStatus;
+  if (newDate) t.date = newDate;
   render();
   
   const sheetStatus = { 'todo': '未完成', 'delayed': '延遲待完成', 'done': '已完成' }[newStatus];
   try {
-    await fetch(`${API_URL}?action=updateStatus&id=${id}&status=${encodeURIComponent(sheetStatus)}`);
+    let url = `${API_URL}?action=updateStatus&id=${id}&status=${encodeURIComponent(sheetStatus)}`;
+    if (newDate) {
+      url += `&date=${encodeURIComponent(newDate)}`;
+    }
+    await fetch(url);
   } catch(e) {
     alert("雲端同步失敗，請檢查網路！");
   }
+}
+
+// 一鍵將延遲項目調整至同週指定日期並回歸未完成
+function confirmReschedule(id) {
+  const sel = document.getElementById(`reschedule-sel-${id}`);
+  if (!sel) return;
+  const targetDate = sel.value;
+  const t = tasks.find(x => x.id === id);
+  if (!t) return;
+
+  undoStack.push({ id, from: t.status, to: 'todo', fromDate: t.date, toDate: targetDate });
+  redoStack = [];
+  applyStatus(id, 'todo', targetDate);
+  refreshUndoBar(`「${shortTitle(t)}」改期至 ${formatDate(targetDate)}`);
+  focusTask(id, 'todo');
 }
 
 function shortTitle(t) {
@@ -261,10 +437,13 @@ function refreshUndoBar(msg) {
 function updateStatus(id, newStatus) {
   const t = tasks.find(x => x.id === id);
   if (!t || t.status === newStatus) return;
-  undoStack.push({ id, from: t.status, to: newStatus });
+  undoStack.push({ id, from: t.status, to: newStatus, fromDate: t.date, toDate: t.date });
   redoStack = [];
   applyStatus(id, newStatus);
   refreshUndoBar(`「${shortTitle(t)}」→ ${STATUS_LABEL[newStatus]}`);
+  if (newStatus === 'delayed') {
+    focusTask(id, 'delayed');
+  }
 }
 
 // 上一步：還原最近一次操作，並自動切到該項目所在分頁
@@ -272,7 +451,7 @@ function undo() {
   const a = undoStack.pop();
   if (!a) return;
   redoStack.push(a);
-  applyStatus(a.id, a.from);
+  applyStatus(a.id, a.from, a.fromDate || null);
   const t = tasks.find(x => x.id === a.id);
   refreshUndoBar(`已還原「${shortTitle(t)}」→ ${STATUS_LABEL[a.from]}`);
   focusTask(a.id, a.from);
@@ -283,7 +462,7 @@ function redo() {
   const a = redoStack.pop();
   if (!a) return;
   undoStack.push(a);
-  applyStatus(a.id, a.to);
+  applyStatus(a.id, a.to, a.toDate || null);
   const t = tasks.find(x => x.id === a.id);
   refreshUndoBar(`「${shortTitle(t)}」→ ${STATUS_LABEL[a.to]}`);
   focusTask(a.id, a.to);
@@ -308,6 +487,8 @@ let timeoutTimer;
 async function syncTime(id, field, val) {
   const t = tasks.find(x => x.id === id);
   t[field] = parseInt(val) || 0;
+  // 若在延遲分頁更新已看時間，重新計算剩餘時數建議
+  if (t.status === 'delayed') render();
   
   clearTimeout(timeoutTimer);
   timeoutTimer = setTimeout(async () => {
@@ -318,14 +499,31 @@ async function syncTime(id, field, val) {
 }
 
 function render() {
-  const emptyText = { todo: '全部完成了，太棒了 🎉', delayed: '目前沒有延遲的項目', done: '還沒有完成的項目' };
+  const emptyText = { todo: '目前進度全數達標，太棒了 🎉', delayed: '目前沒有延遲的項目', done: '還沒有完成的項目' };
   document.getElementById('todo').innerHTML = '';
   document.getElementById('delayed').innerHTML = '';
   document.getElementById('done').innerHTML = '';
   
   let counts = { todo: 0, delayed: 0, done: 0 };
+
+  // 未完成與延遲依日期由近到遠排序；已完成依日期由新到舊（無日期排後）
+  const sortedTasks = [...tasks].sort((a, b) => {
+    const da = parseDateObj(a.date);
+    const db = parseDateObj(b.date);
+    if (a.status === 'done' && b.status === 'done') {
+      if (!da && !db) return 0;
+      if (!da) return 1;
+      if (!db) return -1;
+      return db - da;
+    }
+    if (!da && !db) return 0;
+    if (!da) return 1;
+    if (!db) return -1;
+    return da - db;
+  });
   
-  tasks.forEach(t => {
+  sortedTasks.forEach(t => {
+    if (!counts.hasOwnProperty(t.status)) return;
     counts[t.status]++;
     let html = `<div id="card-${t.id}" class="card ${t.status === 'done' ? 'done' : ''}">
       <div class="card-header">
@@ -340,21 +538,34 @@ function render() {
         <button class="btn btn-done" onclick="updateStatus(${t.id}, 'done')">✓ 完成</button>
       </div>`;
     } else if (t.status === 'delayed') {
-      // 下拉選單：手機點擊時會觸發原生滾輪
-      html += `<div class="time-picker">
-        📍 看到
-        <select onchange="syncTime(${t.id}, 'h', this.value)">
-          ${getOptions(23, t.h)}
-        </select> 時
-        <select onchange="syncTime(${t.id}, 'm', this.value)">
-          ${getOptions(59, t.m)}
-        </select> 分
-        <select onchange="syncTime(${t.id}, 's', this.value)">
-          ${getOptions(59, t.s)}
-        </select> 秒
+      const { options, remainMin } = getSameWeekSuggestions(t);
+      const optsHtml = options.map(o => `<option value="${o.ymd}">${o.label}</option>`).join('');
+      html += `<div class="delay-panel">
+        <div class="time-picker">
+          📍 看到
+          <select onchange="syncTime(${t.id}, 'h', this.value)">
+            ${getOptions(23, t.h)}
+          </select> 時
+          <select onchange="syncTime(${t.id}, 'm', this.value)">
+            ${getOptions(59, t.m)}
+          </select> 分
+          <select onchange="syncTime(${t.id}, 's', this.value)">
+            ${getOptions(59, t.s)}
+          </select> 秒
+        </div>
+        <div class="reschedule-box">
+          <div class="reschedule-title">
+            <span>💡 同週調度建議（剩餘約 ${formatMinutes(remainMin)}）</span>
+          </div>
+          <div class="reschedule-hint">系統已自動計算本週（一～日）每日工時上限與已排程空檔，請選擇要改期的日期：</div>
+          <div class="reschedule-row">
+            <select id="reschedule-sel-${t.id}">${optsHtml}</select>
+            <button class="btn btn-reschedule" onclick="confirmReschedule(${t.id})">確認改期</button>
+          </div>
+        </div>
       </div>
       <div class="controls">
-        <button class="btn btn-undelay" onclick="updateStatus(${t.id}, 'todo')">回歸未完成</button>
+        <button class="btn btn-undelay" onclick="updateStatus(${t.id}, 'todo')">維持原日回歸</button>
         <button class="btn btn-done" onclick="updateStatus(${t.id}, 'done')">✓ 完成</button>
       </div>`;
     } else {
@@ -377,7 +588,7 @@ function render() {
   document.getElementById('count-delayed').innerText = counts.delayed;
   document.getElementById('count-done').innerText = counts.done;
   
-  let total = tasks.length;
+  let total = counts.todo + counts.delayed + counts.done;
   let pct = total === 0 ? 0 : Math.round((counts.done / total) * 100);
   document.getElementById('progress-text').innerText = `${counts.done} / ${total}（${pct}%）`;
   document.getElementById('progress-fill').style.width = pct + '%';
@@ -387,6 +598,7 @@ document.querySelectorAll('.tab').forEach(btn => {
   btn.addEventListener('click', (e) => showTab(e.currentTarget.dataset.target));
 });
 
+updateCountdown();
 loadData();
 </script>
 </body>
