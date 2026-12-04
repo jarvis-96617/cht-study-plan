@@ -46,15 +46,24 @@
       padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 12px;
       border-bottom: 1px solid var(--line);
     }
-    .brand { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-    .brand-left { display: flex; align-items: center; gap: 10px; }
-    .brand img { width: 34px; height: 34px; border-radius: 10px; box-shadow: 0 1px 4px rgba(47,64,88,0.18); }
-    .brand h1 { font-size: 17px; font-weight: 700; margin: 0; letter-spacing: 0.5px; color: var(--navy); }
+    .brand { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 8px; }
+    .brand-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand img { width: 34px; height: 34px; border-radius: 10px; box-shadow: 0 1px 4px rgba(47,64,88,0.18); flex-shrink: 0; }
+    .brand h1 { font-size: 17px; font-weight: 700; margin: 0; letter-spacing: 0.5px; color: var(--navy); white-space: nowrap; }
+    .brand-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .exam-badge {
       font-size: 11px; font-weight: 600; color: var(--green-deep);
       background: var(--green-bg); padding: 4px 9px; border-radius: 999px;
-      font-variant-numeric: tabular-nums;
+      font-variant-numeric: tabular-nums; white-space: nowrap;
     }
+    .btn-shift-all {
+      font-size: 11px; font-weight: 700; color: var(--amber);
+      background: var(--amber-bg); border: 1px solid #e3cfa8;
+      padding: 4px 9px; border-radius: 999px; cursor: pointer;
+      font-family: inherit; white-space: nowrap;
+      transition: transform 0.1s, background 0.15s;
+    }
+    .btn-shift-all:active { transform: scale(0.95); }
 
     .tabs { display: flex; gap: 2px; background: #ebe8e1; padding: 3px; border-radius: 14px; }
     .tab {
@@ -129,8 +138,9 @@
     .btn-undelay { background: var(--slate-bg); color: var(--navy-soft); }
     .btn-done { background: var(--green); color: #fff; }
     .btn-reschedule { background: var(--navy); color: #fff; }
+    .btn-ripple { background: var(--amber); color: #fff; }
 
-    /* 延遲時的時間選擇器與同週智慧改期面板 */
+    /* 延遲時的時間選擇器與智慧改期面板 */
     .delay-panel {
       background: var(--amber-bg); padding: 10px 12px; border-radius: 12px; margin-bottom: 10px;
       display: flex; flex-direction: column; gap: 8px;
@@ -154,7 +164,7 @@
       display: flex; align-items: center; justify-content: space-between;
     }
     .reschedule-hint {
-      font-size: 11px; color: var(--navy-soft); line-height: 1.4;
+      font-size: 11px; color: var(--navy-soft); line-height: 1.45;
     }
     .reschedule-row {
       display: flex; gap: 6px; align-items: center;
@@ -165,6 +175,13 @@
       padding: 7px 8px; color: var(--navy); background-color: #fffdf8;
       font-family: inherit;
     }
+    .ripple-bar {
+      border-top: 1px dashed #dfcaa3; padding-top: 8px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .ripple-text {
+      font-size: 11px; color: var(--navy-soft); flex: 1; min-width: 160px; line-height: 1.4;
+    }
 
     .empty { text-align: center; color: var(--text-light); font-size: 13px; padding: 48px 0; }
 
@@ -173,7 +190,7 @@
 
     #loading { text-align: center; padding: 16px; font-size: 13px; color: var(--text-light); display: none; }
 
-    .tab:focus-visible, .btn:focus-visible, .time-picker select:focus-visible, .reschedule-row select:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    .tab:focus-visible, .btn:focus-visible, .btn-shift-all:focus-visible, .time-picker select:focus-visible, .reschedule-row select:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
@@ -185,7 +202,10 @@
       <img src="icon.png" alt="">
       <h1>中華電信讀書進度</h1>
     </div>
-    <span class="exam-badge" id="exam-countdown">考試 1/31</span>
+    <div class="brand-right">
+      <button class="btn-shift-all" onclick="rippleShiftFromDate(null)" title="將今天起所有未完成課表整體往後順延 1 個讀書日">⏭ 整批順延1日</button>
+      <span class="exam-badge" id="exam-countdown">考試 1/31</span>
+    </div>
   </div>
   <div class="tabs">
     <button class="tab active" data-target="todo">未完成 <span id="count-todo">0</span></button>
@@ -225,6 +245,7 @@ let tasks = [];
 const WEEKLY_CAPACITY_MIN = { 0: 180, 1: 120, 2: 120, 3: 120, 4: 60, 5: 0, 6: 180 };
 // 國定假日休假排除（YYYY/MM/DD）
 const HOLIDAYS = new Set(['2026/12/25', '2026/12/26', '2026/12/27', '2026/12/31', '2027/01/31']);
+const EXAM_END_DATE = new Date(2027, 0, 30); // 考前最後一天 2027/01/30
 
 function getDailyCapacity(dateStr) {
   if (!dateStr || HOLIDAYS.has(dateStr)) return 0;
@@ -279,15 +300,26 @@ function formatDate(raw) {
   return `${dt.getMonth() + 1}/${dt.getDate()} （${wd}）`;
 }
 
-// 取得某任務所屬同一週（週一 ～ 週日）的智慧調度建議清單
-function getSameWeekSuggestions(task) {
-  const baseDate = parseDateObj(task.date) || new Date(2026, 10, 24);
-  const day = baseDate.getDay(); // 0(日)~6(六)
-  const diffToMon = (day === 0) ? -6 : (1 - day);
-  const monday = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + diffToMon);
+// 取得某日之後「下一個有讀書額度的有效讀書日」（自動跳過週五與國定假日）
+function getNextValidStudyDate(dt) {
+  let cursor = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + 1);
+  for (let guard = 0; guard < 30; guard++) {
+    const ymd = toYMD(cursor);
+    if (getDailyCapacity(ymd) > 0) return cursor;
+    cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1);
+  }
+  return cursor;
+}
+
+// 方案 2 核心演算法：取得「往後 4 天滾動視窗（含基準日共 5 天）＋ 最近有空日保底」智慧調度建議
+function getRolling4DaySuggestions(task) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const taskDate = parseDateObj(task.date) || today;
+  // 若任務原定日期已早於今天，則從「今天」開始往後掃描 4 天
+  const baseDate = (taskDate < today) ? today : taskDate;
 
   const taskDuration = parseDurationMin(task.time);
-  // 扣除已看進度的剩餘時間（若有紀錄）
   const watchedMin = (parseInt(task.h) || 0) * 60 + (parseInt(task.m) || 0);
   const remainMin = Math.max(10, taskDuration - watchedMin);
 
@@ -296,55 +328,170 @@ function getSameWeekSuggestions(task) {
   tasks.forEach(x => {
     if (x.id === task.id) return;
     if (x.status === 'todo' && x.date) {
-      const dKey = toYMD(parseDateObj(x.date));
-      usedByDate[dKey] = (usedByDate[dKey] || 0) + parseDurationMin(x.time);
+      const dObj = parseDateObj(x.date);
+      if (dObj) {
+        const dKey = toYMD(dObj);
+        usedByDate[dKey] = (usedByDate[dKey] || 0) + parseDurationMin(x.time);
+      }
     }
   });
 
   const options = [];
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+  let hasEnoughFreeInWindow = false;
+  const seenYmd = new Set();
+
+  // 1. 掃描基準日（第0天）至往後 4 天（共 5 天滾動視窗，跨週無縫銜接）
+  for (let offset = 0; offset <= 4; offset++) {
+    const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + offset);
+    if (d > EXAM_END_DATE) break;
     const ymd = toYMD(d);
+    seenYmd.add(ymd);
+
     const wd = '日一二三四五六'[d.getDay()];
     const cap = getDailyCapacity(ymd);
     const used = usedByDate[ymd] || 0;
     const free = cap - used;
-    const isSameDay = (ymd === toYMD(baseDate));
+    const isOrigDay = (taskDate && ymd === toYMD(taskDate));
+    const dayTag = offset === 0 ? '當日' : `+${offset}天`;
 
     let tag = '';
-    let score = free - remainMin; // 越高越寬裕
+    let score = free - remainMin;
     if (HOLIDAYS.has(ymd)) {
-      tag = '休假/考試日（不建議）';
+      tag = '國定假日休假（不建議）';
       score -= 1000;
     } else if (cap === 0) {
       tag = '週五休息日（可當緩衝備案）';
       score -= 300;
     } else if (free >= remainMin) {
       tag = `★ 推薦｜剩餘 ${formatMinutes(free)} 空檔`;
-      score += 500;
+      score += 500 - offset * 10; // 越早補完優先度越高
+      hasEnoughFreeInWindow = true;
     } else if (free > 0) {
       tag = `可微超｜剩餘 ${formatMinutes(free)}（上限 ${formatMinutes(cap)}）`;
-      score += 100;
+      score += 100 - offset * 5;
     } else {
-      tag = `已排滿 ${formatMinutes(used)}/${formatMinutes(cap)}`;
+      tag = `負荷最輕參考｜已排 ${formatMinutes(used)}/${formatMinutes(cap)}`;
       score -= 100;
     }
 
-    if (isSameDay) tag += ' [原定日]';
+    if (isOrigDay) tag += ' [原定日]';
 
     options.push({
       ymd,
-      label: `${d.getMonth() + 1}/${d.getDate()}（${wd}）— ${tag}`,
+      label: `${d.getMonth() + 1}/${d.getDate()}（${wd}｜${dayTag}）— ${tag}`,
       score,
       free,
-      cap,
-      isHoliday: HOLIDAYS.has(ymd)
+      cap
     });
   }
 
-  // 依推薦程度排序，將最佳建議排在最前面
+  // 2. 保底機制：若往後 4 天內沒有足夠完整空檔，自動往後搜尋「最近一個有足夠空檔的讀書日」
+  if (!hasEnoughFreeInWindow) {
+    let cursor = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + 5);
+    while (cursor <= EXAM_END_DATE) {
+      const ymd = toYMD(cursor);
+      const cap = getDailyCapacity(ymd);
+      const used = usedByDate[ymd] || 0;
+      const free = cap - used;
+      if (cap > 0 && free >= remainMin && !seenYmd.has(ymd)) {
+        const wd = '日一二三四五六'[cursor.getDay()];
+        options.push({
+          ymd,
+          label: `${cursor.getMonth() + 1}/${cursor.getDate()}（${wd}｜最近空檔保底）— ★ 推薦｜剩餘 ${formatMinutes(free)}`,
+          score: 350, // 排在微超之前或之後，確保看得到
+          free,
+          cap
+        });
+        break;
+      }
+      cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1);
+    }
+  }
+
+  // 依推薦程度排序，最佳建議排第一
   options.sort((a, b) => b.score - a.score);
   return { options, remainMin };
+}
+
+// 方案 2 進階功能：整批進度往後順延 1 個有效讀書日（Ripple Shift）
+async function rippleShiftFromDate(anchorDateStr) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const startDate = anchorDateStr ? (parseDateObj(anchorDateStr) || today) : today;
+  const startYmd = toYMD(startDate);
+
+  // 找出所有日期 >= startDate 的「未完成(todo)」或「延遲(delayed)」任務
+  const affected = tasks.filter(t => {
+    if (t.status !== 'todo' && t.status !== 'delayed') return false;
+    const d = parseDateObj(t.date);
+    return d && d >= startDate;
+  });
+
+  if (affected.length === 0) {
+    alert(`${formatDate(startYmd)} 之後目前沒有可順延的未完成項目！`);
+    return;
+  }
+
+  const ok = confirm(
+    `確定要將【${formatDate(startYmd)} 起】的共 ${affected.length} 筆待完成進度，整體往後順延 1 個讀書日嗎？
+
+` +
+    `• 自動跳過週五休息日與國定假日（12/25~27、12/31）
+` +
+    `• 操作後仍可按底部「‹ 上一步」一鍵還原`
+  );
+  if (!ok) return;
+
+  // 記錄整批修改快照以支援 Undo/Redo
+  const batchChanges = affected.map(t => {
+    const oldDateObj = parseDateObj(t.date);
+    const newDateObj = getNextValidStudyDate(oldDateObj);
+    const newYmd = toYMD(newDateObj);
+    return {
+      id: t.id,
+      fromStatus: t.status,
+      toStatus: 'todo',
+      fromDate: t.date,
+      toDate: newYmd
+    };
+  });
+
+  undoStack.push({ type: 'batch', changes: batchChanges });
+  redoStack = [];
+  await applyBatchChanges(batchChanges, false);
+  refreshUndoBar(`已將 ${batchChanges.length} 筆進度整體順延 1 日`);
+}
+
+async function applyBatchChanges(changes, isUndo) {
+  const updatesPayload = [];
+  changes.forEach(c => {
+    const t = tasks.find(x => x.id === c.id);
+    if (!t) return;
+    const targetStatus = isUndo ? c.fromStatus : c.toStatus;
+    const targetDate = isUndo ? c.fromDate : c.toDate;
+    t.status = targetStatus;
+    t.date = targetDate;
+    const sheetStatus = { 'todo': '未完成', 'delayed': '延遲待完成', 'done': '已完成' }[targetStatus];
+    updatesPayload.push({ id: t.id, status: sheetStatus, date: targetDate });
+  });
+
+  render();
+  document.getElementById('loading').style.display = 'block';
+  try {
+    // 優先嘗試呼叫 Apps Script 的 batchUpdate，若後端尚未更新則自動降級逐筆非同步更新
+    const res = await fetch(`${API_URL}?action=batchUpdate&data=${encodeURIComponent(JSON.stringify(updatesPayload))}`);
+    const txt = await res.text();
+    if (!txt || txt.indexOf('OK') === -1) {
+      // 逐筆 fallback 確保相容舊版 GAS
+      for (const u of updatesPayload) {
+        await fetch(`${API_URL}?action=updateStatus&id=${u.id}&status=${encodeURIComponent(u.status)}&date=${encodeURIComponent(u.date)}`);
+      }
+    }
+  } catch (e) {
+    alert('雲端整批同步時發生網路異常，請稍後重新整理確認。');
+  } finally {
+    document.getElementById('loading').style.display = 'none';
+  }
 }
 
 function updateCountdown() {
@@ -387,7 +534,7 @@ async function loadData() {
 const STATUS_LABEL = { todo: '未完成', delayed: '延遲', done: '已完成' };
 let undoStack = [], redoStack = [];
 
-// 實際套用狀態並同步雲端
+// 實際套用單筆狀態與日期並同步雲端
 async function applyStatus(id, newStatus, newDate = null) {
   const t = tasks.find(x => x.id === id);
   if (!t) return;
@@ -407,7 +554,7 @@ async function applyStatus(id, newStatus, newDate = null) {
   }
 }
 
-// 一鍵將延遲項目調整至同週指定日期並回歸未完成
+// 一鍵將延遲項目調整至指定日期並回歸未完成
 function confirmReschedule(id) {
   const sel = document.getElementById(`reschedule-sel-${id}`);
   if (!sel) return;
@@ -415,7 +562,7 @@ function confirmReschedule(id) {
   const t = tasks.find(x => x.id === id);
   if (!t) return;
 
-  undoStack.push({ id, from: t.status, to: 'todo', fromDate: t.date, toDate: targetDate });
+  undoStack.push({ type: 'single', id, from: t.status, to: 'todo', fromDate: t.date, toDate: targetDate });
   redoStack = [];
   applyStatus(id, 'todo', targetDate);
   refreshUndoBar(`「${shortTitle(t)}」改期至 ${formatDate(targetDate)}`);
@@ -437,7 +584,7 @@ function refreshUndoBar(msg) {
 function updateStatus(id, newStatus) {
   const t = tasks.find(x => x.id === id);
   if (!t || t.status === newStatus) return;
-  undoStack.push({ id, from: t.status, to: newStatus, fromDate: t.date, toDate: t.date });
+  undoStack.push({ type: 'single', id, from: t.status, to: newStatus, fromDate: t.date, toDate: t.date });
   redoStack = [];
   applyStatus(id, newStatus);
   refreshUndoBar(`「${shortTitle(t)}」→ ${STATUS_LABEL[newStatus]}`);
@@ -446,22 +593,32 @@ function updateStatus(id, newStatus) {
   }
 }
 
-// 上一步：還原最近一次操作，並自動切到該項目所在分頁
-function undo() {
+// 上一步：支援單筆與整批順延還原
+async function undo() {
   const a = undoStack.pop();
   if (!a) return;
   redoStack.push(a);
+  if (a.type === 'batch') {
+    await applyBatchChanges(a.changes, true);
+    refreshUndoBar(`已還原整批順延（${a.changes.length} 筆）`);
+    return;
+  }
   applyStatus(a.id, a.from, a.fromDate || null);
   const t = tasks.find(x => x.id === a.id);
   refreshUndoBar(`已還原「${shortTitle(t)}」→ ${STATUS_LABEL[a.from]}`);
   focusTask(a.id, a.from);
 }
 
-// 下一步：重做剛剛還原的操作
-function redo() {
+// 下一步：支援單筆與整批順延重做
+async function redo() {
   const a = redoStack.pop();
   if (!a) return;
   undoStack.push(a);
+  if (a.type === 'batch') {
+    await applyBatchChanges(a.changes, false);
+    refreshUndoBar(`已重做整批順延（${a.changes.length} 筆）`);
+    return;
+  }
   applyStatus(a.id, a.to, a.toDate || null);
   const t = tasks.find(x => x.id === a.id);
   refreshUndoBar(`「${shortTitle(t)}」→ ${STATUS_LABEL[a.to]}`);
@@ -538,8 +695,9 @@ function render() {
         <button class="btn btn-done" onclick="updateStatus(${t.id}, 'done')">✓ 完成</button>
       </div>`;
     } else if (t.status === 'delayed') {
-      const { options, remainMin } = getSameWeekSuggestions(t);
+      const { options, remainMin } = getRolling4DaySuggestions(t);
       const optsHtml = options.map(o => `<option value="${o.ymd}">${o.label}</option>`).join('');
+      const anchorYmd = t.date ? toYMD(parseDateObj(t.date)) : toYMD(new Date());
       html += `<div class="delay-panel">
         <div class="time-picker">
           📍 看到
@@ -555,13 +713,17 @@ function render() {
         </div>
         <div class="reschedule-box">
           <div class="reschedule-title">
-            <span>💡 同週調度建議（剩餘約 ${formatMinutes(remainMin)}）</span>
+            <span>💡 往後 4 天動態調度（剩餘約 ${formatMinutes(remainMin)}）</span>
           </div>
-          <div class="reschedule-hint">系統已自動計算本週（一～日）每日工時上限與已排程空檔，請選擇要改期的日期：</div>
+          <div class="reschedule-hint">已自動跨週掃描往後 4 天（含最近空檔保底）的工時上限與剩餘空檔，請選擇要改期的日期：</div>
           <div class="reschedule-row">
             <select id="reschedule-sel-${t.id}">${optsHtml}</select>
-            <button class="btn btn-reschedule" onclick="confirmReschedule(${t.id})">確認改期</button>
+            <button class="btn btn-reschedule" onclick="confirmReschedule(${t.id})">單科改期</button>
           </div>
+        </div>
+        <div class="ripple-bar">
+          <span class="ripple-text">若整天都沒空唸書，可將 <b>${formatDate(anchorYmd)}</b> 起所有未完成課表整體往後順延 1 個讀書日：</span>
+          <button class="btn btn-ripple" onclick="rippleShiftFromDate('${anchorYmd}')">⏭ 整批順延1日</button>
         </div>
       </div>
       <div class="controls">
