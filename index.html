@@ -210,6 +210,13 @@
       white-space: pre-wrap;
     }
 
+    /* 錯誤提示條 */
+    .error-banner {
+      display: none; margin: 10px 14px 0; padding: 10px 12px; border-radius: 12px;
+      background: var(--clay-bg); border: 1px solid #dfb4ac; color: var(--clay);
+      font-size: 12px; line-height: 1.5; word-break: break-all;
+    }
+
     /* Gemini API 設定 Modal */
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(47,64,88,0.45); z-index: 2000;
@@ -280,6 +287,7 @@
 </div>
 
 <div id="loading">🔄 同步雲端資料中...</div>
+<div id="error-banner" class="error-banner"></div>
 
 <div class="list-container">
   <div id="todo" class="tab-content active"></div>
@@ -307,20 +315,16 @@
 </div>
 
 <script>
-// ⭐ 請將下方的網址換成您的 Apps Script 網址
+// ⭐ 請確認此網址與您部署新版 Apps Script 時產生的「網頁應用程式網址」完全一致
 const API_URL = 'https://script.google.com/macros/s/AKfycbz3PM_iuR90RG-FhmGe_tC-RCdS7QKdFSMyiNbo4RMI5abtYyBseN4xqYJXT3NOnjf5/exec';
 const GEMINI_STORAGE_KEY = 'cht_study_gemini_api_key';
 
 let tasks = [];
-let geminiAdviceMap = {}; // task.id -> AI 建議文字
+let geminiAdviceMap = {};
 
-// 每日預設可用讀書分鐘數（0=日, 1=一, 2=二, 3=三, 4=四, 5=五, 6=六）
-// 週一～三各 2h(120m)、週四羽球 1h(60m)、週五預設休息 0m（延遲改期時開放作為彈性補課日）、週末各 3h(180m)
 const WEEKLY_CAPACITY_MIN = { 0: 180, 1: 120, 2: 120, 3: 120, 4: 60, 5: 0, 6: 180 };
-// 禮拜五開放納入延遲調度時的彈性補課參考上限（預設 90 分鐘）
 const FRIDAY_DELAY_BUFFER_MIN = 90;
 
-// 國定假日休假排除（含 12/25~27 行憲紀念日、12/31 跨年、2/4~2/10 過年、1/31 考試日）
 const HOLIDAYS = new Set([
   '2026/12/25', '2026/12/26', '2026/12/27',
   '2026/12/31',
@@ -329,9 +333,8 @@ const HOLIDAYS = new Set([
   '2027/02/09', '2027/02/10'
 ]);
 const EXAM_DATE = new Date(2027, 0, 31);
-const EXAM_END_DATE = new Date(2027, 0, 30); // 考前最後一天 2027/01/30
+const EXAM_END_DATE = new Date(2027, 0, 30);
 
-// includeFridayBuffer = true 時，非國定假日的禮拜五也會被納入可延遲補課天數
 function getDailyCapacity(dateStr, includeFridayBuffer = false) {
   if (!dateStr || HOLIDAYS.has(dateStr)) return 0;
   const dt = parseDateObj(dateStr);
@@ -340,7 +343,6 @@ function getDailyCapacity(dateStr, includeFridayBuffer = false) {
   return WEEKLY_CAPACITY_MIN[dt.getDay()] || 0;
 }
 
-// 解析「2小時15分」「50分鐘」為分鐘數
 function parseDurationMin(str) {
   if (!str) return 0;
   const s = String(str);
@@ -389,7 +391,6 @@ function formatDate(raw) {
   return `${dt.getMonth() + 1}/${dt.getDate()} （${wd}）`;
 }
 
-// 計算從今日起至考前（1/30）的總可用讀書分鐘數（禮拜五維持保留作休息/緩衝，不灌水進常態總時數）
 function calcRemainingStudyCapacityMin() {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -404,7 +405,6 @@ function calcRemainingStudyCapacityMin() {
   return totalMin;
 }
 
-// 更新頂部 KPI：目前唸完進度/時數 ＋ 預估可複習時數
 function updateTopKpis(counts) {
   let doneMin = 0;
   let remainingCourseMin = 0;
@@ -438,7 +438,6 @@ function updateTopKpis(counts) {
   }
 }
 
-// 取得往後 4 天滾動視窗（含基準日共 5 天）＋ 最近有空日保底建議（含禮拜五彈性補課日）
 function getRolling4DaySuggestions(task) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -449,7 +448,6 @@ function getRolling4DaySuggestions(task) {
   const watchedMin = (parseInt(task.h) || 0) * 60 + (parseInt(task.m) || 0);
   const remainMin = Math.max(10, taskDuration - watchedMin);
 
-  // 計算每天目前已排程「未完成」總分鐘數
   const usedByDate = {};
   tasks.forEach(x => {
     if (x.id === task.id) return;
@@ -474,7 +472,7 @@ function getRolling4DaySuggestions(task) {
 
     const wd = '日一二三四五六'[d.getDay()];
     const isFriday = (d.getDay() === 5);
-    const cap = getDailyCapacity(ymd, true); // 延遲改期時納入禮拜五彈性補課天數
+    const cap = getDailyCapacity(ymd, true);
     const used = usedByDate[ymd] || 0;
     const free = cap - used;
     const isOrigDay = (taskDate && ymd === toYMD(taskDate));
@@ -520,7 +518,6 @@ function getRolling4DaySuggestions(task) {
     });
   }
 
-  // 保底：若 5 天視窗內無足夠空檔，往後找最近一個額度足夠的讀書日（含禮拜五彈性補課日）
   if (!hasEnoughFreeInWindow) {
     let cursor = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + 5);
     while (cursor <= EXAM_END_DATE) {
@@ -548,7 +545,6 @@ function getRolling4DaySuggestions(task) {
   return { options, remainMin };
 }
 
-// 依每日可讀書時數與休假規則計算「依額度順延」（支援選擇是否將禮拜五納入彈性補課日）
 function computeCapacityAwareShift(startDate, includeFriday = true) {
   const affected = tasks
     .filter(t => {
@@ -628,13 +624,9 @@ async function capacityShiftFromDate(anchorDateStr) {
   }
 
   const ok = confirm(
-    `確定要將【${formatDate(toYMD(startDate))} 起】共 ${changes.length} 筆待完成進度，依每日可讀書時數重新往後順延嗎？
-
-` +
-    `• 週一～三 2h / 週四羽球 1h / 週五納入彈性補課(1.5h) / 週末 3h
-` +
-    `• 自動跳過 12/25~27、12/31、2/4~2/10 休假日
-` +
+    `確定要將【${formatDate(toYMD(startDate))} 起】共 ${changes.length} 筆待完成進度，依每日可讀書時數重新往後順延嗎？\n\n` +
+    `• 週一～三 2h / 週四羽球 1h / 週五納入彈性補課(1.5h) / 週末 3h\n` +
+    `• 自動跳過 12/25~27、12/31、2/4~2/10 休假日\n` +
     `• 操作後仍可按底部「‹ 上一步」還原`
   );
   if (!ok) return;
@@ -676,7 +668,6 @@ async function applyBatchChanges(changes, isUndo) {
   }
 }
 
-// Gemini API 設定與呼叫功能
 function openGeminiModal() {
   document.getElementById('gemini-key-input').value = localStorage.getItem(GEMINI_STORAGE_KEY) || '';
   document.getElementById('gemini-modal').classList.add('show');
@@ -711,18 +702,11 @@ async function askGeminiForTask(taskId) {
   render();
 
   const prompt =
-    `你是中華電信「電信網路建設與維運」備考排程顧問。考生目前延遲了以下課程：
-` +
-    `- 科目：${t.subject}
-- 單元：${t.title}
-- 原定日期：${t.date || '未指定'}
-` +
-    `- 預估剩餘時間：約 ${formatMinutes(remainMin)}
-` +
-    `- 可讀書時間規則：週一～三 2h、週四打羽球 1h、週五平時休息但延遲時可納入補課日(約1.5h)、週末 3h；休假日包含 12/25~12/27、12/31、2/4~2/10，考試日 2027/1/31。
-` +
-    `- 系統候選日期：${topCandidates}
-` +
+    `你是中華電信「電信網路建設與維運」備考排程顧問。考生目前延遲了以下課程：\n` +
+    `- 科目：${t.subject}\n- 單元：${t.title}\n- 原定日期：${t.date || '未指定'}\n` +
+    `- 預估剩餘時間：約 ${formatMinutes(remainMin)}\n` +
+    `- 可讀書時間規則：週一～三 2h、週四打羽球 1h、週五平時休息但延遲時可納入補課日(約1.5h)、週末 3h；休假日包含 12/25~12/27、12/31、2/4~2/10，考試日 2027/1/31。\n` +
+    `- 系統候選日期：${topCandidates}\n` +
     `請用繁體中文給出精簡 2～3 句建議：明確指出建議改期到哪一天、原因（額度/科目輪流），以及若當天仍沒唸完的備案。`;
 
   try {
@@ -738,8 +722,7 @@ async function askGeminiForTask(taskId) {
     );
     const data = await resp.json();
     const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '無法取得 Gemini 回覆，請檢查 API Key 或網路。';
-    geminiAdviceMap[taskId] = '✨ Gemini 建議：
-' + text.trim();
+    geminiAdviceMap[taskId] = '✨ Gemini 建議：\n' + text.trim();
   } catch (err) {
     geminiAdviceMap[taskId] = '⚠️ 呼叫 Gemini API 失敗，請確認 API Key 是否正確。';
   }
@@ -766,16 +749,42 @@ function getOptions(max, selectedValue) {
   return opts;
 }
 
+function showErrorBanner(msg) {
+  const eb = document.getElementById('error-banner');
+  if (eb) {
+    eb.style.display = 'block';
+    eb.textContent = msg;
+  }
+}
+
 async function loadData() {
   document.getElementById('loading').style.display = 'block';
+  const eb = document.getElementById('error-banner');
+  if (eb) eb.style.display = 'none';
+
   try {
-    const res = await fetch(API_URL);
-    const rawTasks = await res.json();
-    // 過濾掉「建議不用讀」的項目（僅顯示需要讀的 todo / delayed / done）
+    // 加上時間戳參數避免 iOS Safari 快取舊回應
+    const sep = API_URL.indexOf('?') === -1 ? '?' : '&';
+    const res = await fetch(`${API_URL}${sep}_t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status} ${res.statusText}`);
+    }
+    const rawText = await res.text();
+    let rawTasks;
+    try {
+      rawTasks = JSON.parse(rawText);
+    } catch (jsonErr) {
+      throw new Error(`回傳非 JSON（請確認 Apps Script 部署權限為「所有人」）：${rawText.slice(0, 120)}`);
+    }
+    if (!Array.isArray(rawTasks)) {
+      throw new Error(`回傳資料格式非陣列：${JSON.stringify(rawTasks).slice(0, 120)}`);
+    }
     tasks = rawTasks.filter(t => t.status === 'todo' || t.status === 'delayed' || t.status === 'done');
     render();
   } catch(e) {
-    alert("讀取資料失敗，請確認網路與網址");
+    console.error("讀取資料失敗:", e);
+    showErrorBanner(`⚠️ 無法讀取雲端資料：${e.message || e}。請確認 Apps Script 部署權限已設為「所有人」，且 API_URL 為最新部署網址。`);
+    render();
   } finally {
     document.getElementById('loading').style.display = 'none';
   }
@@ -784,7 +793,6 @@ async function loadData() {
 const STATUS_LABEL = { todo: '未完成', delayed: '延遲', done: '已完成' };
 let undoStack = [], redoStack = [];
 
-// 獨立呼叫 Apps Script 的 updateDate 同步日期
 async function syncDateToSheet(id, newDate) {
   if (!newDate) return;
   try {
@@ -804,7 +812,6 @@ async function applyStatus(id, newStatus, newDate = null) {
   const sheetStatus = { 'todo': '未完成', 'delayed': '延遲待完成', 'done': '已完成' }[newStatus];
   try {
     if (newDate) {
-      // 明確呼叫 updateDate 寫入新日期，同時呼叫 updateStatus 更新狀態
       await syncDateToSheet(id, newDate);
     }
     let url = `${API_URL}?action=updateStatus&id=${id}&status=${encodeURIComponent(sheetStatus)}`;
