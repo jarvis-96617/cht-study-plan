@@ -41,19 +41,19 @@
     /* ===== Header ===== */
     .header {
       position: sticky; top: 0; z-index: 1000;
-      background: rgba(246, 244, 239, 0.92);
+      background: rgba(246, 244, 239, 0.94);
       backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-      padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 12px;
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 12px;
       border-bottom: 1px solid var(--line);
     }
-    .brand { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 8px; }
+    .brand { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 8px; flex-wrap: wrap; }
     .brand-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .brand img { width: 34px; height: 34px; border-radius: 10px; box-shadow: 0 1px 4px rgba(47,64,88,0.18); flex-shrink: 0; }
-    .brand h1 { font-size: 17px; font-weight: 700; margin: 0; letter-spacing: 0.5px; color: var(--navy); white-space: nowrap; }
-    .brand-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .brand img { width: 32px; height: 32px; border-radius: 10px; box-shadow: 0 1px 4px rgba(47,64,88,0.18); flex-shrink: 0; }
+    .brand h1 { font-size: 16.5px; font-weight: 700; margin: 0; letter-spacing: 0.4px; color: var(--navy); white-space: nowrap; }
+    .brand-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .exam-badge {
-      font-size: 11px; font-weight: 600; color: var(--green-deep);
-      background: var(--green-bg); padding: 4px 9px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; color: var(--clay);
+      background: var(--clay-bg); padding: 4px 9px; border-radius: 999px;
       font-variant-numeric: tabular-nums; white-space: nowrap;
     }
     .btn-shift-all {
@@ -64,6 +64,27 @@
       transition: transform 0.1s, background 0.15s;
     }
     .btn-shift-all:active { transform: scale(0.95); }
+    .btn-gemini-cfg {
+      font-size: 11px; font-weight: 700; color: var(--navy-soft);
+      background: var(--slate-bg); border: 1px solid #d5dbe6;
+      padding: 4px 9px; border-radius: 999px; cursor: pointer;
+      font-family: inherit; white-space: nowrap;
+      transition: transform 0.1s, background 0.15s;
+    }
+    .btn-gemini-cfg:active { transform: scale(0.95); }
+
+    /* 頂部統計指標列：已唸完進度/時數 ＋ 預估可複習時數 */
+    .kpi-strip {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;
+    }
+    .kpi-card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+      padding: 7px 10px; display: flex; flex-direction: column; gap: 2px;
+    }
+    .kpi-label { font-size: 10.5px; color: var(--text-light); font-weight: 600; }
+    .kpi-val { font-size: 13px; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; }
+    .kpi-val.green { color: var(--green-deep); }
+    .kpi-val.amber { color: var(--amber); }
 
     .tabs { display: flex; gap: 2px; background: #ebe8e1; padding: 3px; border-radius: 14px; }
     .tab {
@@ -78,8 +99,8 @@
     .tab.active[data-target="done"] { color: var(--green-deep); }
 
     /* 進度條：仿 ICON 底部的膠囊進度條 */
-    .progress-container { margin-top: 12px; font-size: 12px; color: var(--text-light); font-weight: 500; }
-    .progress-label { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+    .progress-container { margin-top: 10px; font-size: 12px; color: var(--text-light); font-weight: 500; }
+    .progress-label { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; }
     .progress-label b { color: var(--navy); font-weight: 700; font-variant-numeric: tabular-nums; }
     .progress-bar {
       border: 2.5px solid var(--navy); border-radius: 999px; padding: 2.5px;
@@ -139,6 +160,7 @@
     .btn-done { background: var(--green); color: #fff; }
     .btn-reschedule { background: var(--navy); color: #fff; }
     .btn-ripple { background: var(--amber); color: #fff; }
+    .btn-gemini { background: #3f7a61; color: #fff; }
 
     /* 延遲時的時間選擇器與智慧改期面板 */
     .delay-panel {
@@ -182,15 +204,37 @@
     .ripple-text {
       font-size: 11px; color: var(--navy-soft); flex: 1; min-width: 160px; line-height: 1.4;
     }
+    .gemini-advice-box {
+      background: #fffdf8; border: 1px solid #e2cfa9; border-radius: 10px;
+      padding: 8px 10px; font-size: 11.5px; color: var(--navy); line-height: 1.5;
+      white-space: pre-wrap;
+    }
+
+    /* Gemini API 設定 Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(47,64,88,0.45); z-index: 2000;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-card {
+      background: var(--card); border-radius: 18px; padding: 16px; width: 100%; max-width: 440px;
+      border: 1px solid var(--line); box-shadow: 0 12px 30px rgba(47,64,88,0.25);
+    }
+    .modal-card h3 { margin: 0 0 8px 0; font-size: 15px; color: var(--navy); }
+    .modal-card p { margin: 0 0 10px 0; font-size: 12px; color: var(--text-light); line-height: 1.5; }
+    .modal-card input {
+      width: 100%; padding: 9px 10px; border-radius: 10px; border: 1px solid #cbd2df;
+      font-size: 13px; margin-bottom: 12px; font-family: inherit;
+    }
 
     .empty { text-align: center; color: var(--text-light); font-size: 13px; padding: 48px 0; }
 
     .tab-content { display: none; }
     .tab-content.active { display: block; }
 
-    #loading { text-align: center; padding: 16px; font-size: 13px; color: var(--text-light); display: none; }
+    #loading { text-align: center; padding: 14px; font-size: 13px; color: var(--text-light); display: none; }
 
-    .tab:focus-visible, .btn:focus-visible, .btn-shift-all:focus-visible, .time-picker select:focus-visible, .reschedule-row select:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    .tab:focus-visible, .btn:focus-visible, .btn-shift-all:focus-visible, .btn-gemini-cfg:focus-visible, .time-picker select:focus-visible, .reschedule-row select:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
@@ -203,10 +247,24 @@
       <h1>中華電信讀書進度</h1>
     </div>
     <div class="brand-right">
-      <button class="btn-shift-all" onclick="rippleShiftFromDate(null)" title="將今天起所有未完成課表整體往後順延 1 個讀書日">⏭ 整批順延1日</button>
+      <button class="btn-shift-all" onclick="capacityShiftFromDate(null)" title="依每日可讀書時數與休假規則，將今天起未完成進度往後順延">⏭ 依額度順延</button>
+      <button class="btn-gemini-cfg" onclick="openGeminiModal()" title="設定 Gemini API Key">✨ Gemini</button>
       <span class="exam-badge" id="exam-countdown">考試 1/31</span>
     </div>
   </div>
+
+  <!-- 頂部核心指標：目前唸完進度/時數 ＋ 預估可複習時數 -->
+  <div class="kpi-strip">
+    <div class="kpi-card">
+      <span class="kpi-label">✅ 目前唸完進度 / 時數</span>
+      <span class="kpi-val green" id="kpi-done">0 堂（0.0h）</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">📚 預估可複習時間（至 1/30）</span>
+      <span class="kpi-val amber" id="kpi-review">計算中...</span>
+    </div>
+  </div>
+
   <div class="tabs">
     <button class="tab active" data-target="todo">未完成 <span id="count-todo">0</span></button>
     <button class="tab" data-target="delayed">延遲 <span id="count-delayed">0</span></button>
@@ -229,6 +287,19 @@
   <div id="done" class="tab-content"></div>
 </div>
 
+<!-- Gemini API Key 設定視窗 -->
+<div class="modal-backdrop" id="gemini-modal">
+  <div class="modal-card">
+    <h3>✨ Gemini 智慧調度設定</h3>
+    <p>Key 僅儲存在你的瀏覽器本機（localStorage），不會寫入網頁原始碼。當標記延遲時，可在卡片內一鍵呼叫 Gemini 給予依每日可讀書時數與休假日調整的建議。</p>
+    <input type="password" id="gemini-key-input" placeholder="貼上你的 Gemini API Key（AIza...）">
+    <div class="controls">
+      <button class="btn btn-undelay" onclick="closeGeminiModal()">取消</button>
+      <button class="btn btn-done" onclick="saveGeminiKey()">儲存設定</button>
+    </div>
+  </div>
+</div>
+
 <div class="undo-bar">
   <button id="btn-undo" onclick="undo()" disabled>‹ 上一步</button>
   <span class="undo-msg" id="undo-msg">尚無操作</span>
@@ -238,19 +309,34 @@
 <script>
 // ⭐ 請將下方的網址換成您的 Apps Script 網址
 const API_URL = 'https://script.google.com/macros/s/AKfycbz3PM_iuR90RG-FhmGe_tC-RCdS7QKdFSMyiNbo4RMI5abtYyBseN4xqYJXT3NOnjf5/exec';
+const GEMINI_STORAGE_KEY = 'cht_study_gemini_api_key';
 
 let tasks = [];
+let geminiAdviceMap = {}; // task.id -> AI 建議文字
 
-// 每日可用讀書分鐘數規則（0=日, 1=一, 2=二, 3=三, 4=四, 5=五, 6=六）
+// 每日預設可用讀書分鐘數（0=日, 1=一, 2=二, 3=三, 4=四, 5=五, 6=六）
+// 週一～三各 2h(120m)、週四羽球 1h(60m)、週五預設休息 0m（延遲改期時開放作為彈性補課日）、週末各 3h(180m)
 const WEEKLY_CAPACITY_MIN = { 0: 180, 1: 120, 2: 120, 3: 120, 4: 60, 5: 0, 6: 180 };
-// 國定假日休假排除（YYYY/MM/DD）
-const HOLIDAYS = new Set(['2026/12/25', '2026/12/26', '2026/12/27', '2026/12/31', '2027/01/31']);
+// 禮拜五開放納入延遲調度時的彈性補課參考上限（預設 90 分鐘）
+const FRIDAY_DELAY_BUFFER_MIN = 90;
+
+// 國定假日休假排除（含 12/25~27 行憲紀念日、12/31 跨年、2/4~2/10 過年、1/31 考試日）
+const HOLIDAYS = new Set([
+  '2026/12/25', '2026/12/26', '2026/12/27',
+  '2026/12/31',
+  '2027/01/31',
+  '2027/02/04', '2027/02/05', '2027/02/06', '2027/02/07', '2027/02/08',
+  '2027/02/09', '2027/02/10'
+]);
+const EXAM_DATE = new Date(2027, 0, 31);
 const EXAM_END_DATE = new Date(2027, 0, 30); // 考前最後一天 2027/01/30
 
-function getDailyCapacity(dateStr) {
+// includeFridayBuffer = true 時，非國定假日的禮拜五也會被納入可延遲補課天數
+function getDailyCapacity(dateStr, includeFridayBuffer = false) {
   if (!dateStr || HOLIDAYS.has(dateStr)) return 0;
   const dt = parseDateObj(dateStr);
   if (!dt) return 0;
+  if (dt.getDay() === 5 && includeFridayBuffer) return FRIDAY_DELAY_BUFFER_MIN;
   return WEEKLY_CAPACITY_MIN[dt.getDay()] || 0;
 }
 
@@ -275,6 +361,10 @@ function formatMinutes(min) {
   return `${m}m`;
 }
 
+function formatHoursOneDec(min) {
+  return (Math.max(0, min) / 60).toFixed(1) + 'h';
+}
+
 function parseDateObj(raw) {
   if (!raw) return null;
   const str = String(raw).trim();
@@ -291,7 +381,6 @@ function toYMD(dt) {
   return `${y}/${m}/${d}`;
 }
 
-// 日期格式：2026/10/13 → 10/13 （二）
 function formatDate(raw) {
   if (!raw) return '無指定日期';
   const dt = parseDateObj(raw);
@@ -300,23 +389,60 @@ function formatDate(raw) {
   return `${dt.getMonth() + 1}/${dt.getDate()} （${wd}）`;
 }
 
-// 取得某日之後「下一個有讀書額度的有效讀書日」（自動跳過週五與國定假日）
-function getNextValidStudyDate(dt) {
-  let cursor = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + 1);
-  for (let guard = 0; guard < 30; guard++) {
+// 計算從今日起至考前（1/30）的總可用讀書分鐘數（禮拜五維持保留作休息/緩衝，不灌水進常態總時數）
+function calcRemainingStudyCapacityMin() {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  let cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (cursor < new Date(2026, 11, 7)) cursor = new Date(2026, 11, 7);
+  let totalMin = 0;
+  while (cursor <= EXAM_END_DATE) {
     const ymd = toYMD(cursor);
-    if (getDailyCapacity(ymd) > 0) return cursor;
+    totalMin += getDailyCapacity(ymd, false);
     cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1);
   }
-  return cursor;
+  return totalMin;
 }
 
-// 方案 2 核心演算法：取得「往後 4 天滾動視窗（含基準日共 5 天）＋ 最近有空日保底」智慧調度建議
+// 更新頂部 KPI：目前唸完進度/時數 ＋ 預估可複習時數
+function updateTopKpis(counts) {
+  let doneMin = 0;
+  let remainingCourseMin = 0;
+
+  tasks.forEach(t => {
+    const dur = parseDurationMin(t.time);
+    const watched = (parseInt(t.h) || 0) * 60 + (parseInt(t.m) || 0);
+    if (t.status === 'done') {
+      doneMin += dur;
+    } else if (t.status === 'todo' || t.status === 'delayed') {
+      remainingCourseMin += Math.max(0, dur - watched);
+    }
+  });
+
+  const elDone = document.getElementById('kpi-done');
+  if (elDone) {
+    elDone.textContent = `${counts.done} 堂（${formatHoursOneDec(doneMin)}）`;
+  }
+
+  const totalAvailMin = calcRemainingStudyCapacityMin();
+  const estReviewMin = totalAvailMin - remainingCourseMin;
+  const elReview = document.getElementById('kpi-review');
+  if (elReview) {
+    if (estReviewMin >= 0) {
+      elReview.textContent = `約 ${formatHoursOneDec(estReviewMin)}（尚餘課 ${formatHoursOneDec(remainingCourseMin)}）`;
+      elReview.className = 'kpi-val green';
+    } else {
+      elReview.textContent = `超額 ${formatHoursOneDec(Math.abs(estReviewMin))}（需加速）`;
+      elReview.className = 'kpi-val amber';
+    }
+  }
+}
+
+// 取得往後 4 天滾動視窗（含基準日共 5 天）＋ 最近有空日保底建議（含禮拜五彈性補課日）
 function getRolling4DaySuggestions(task) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const taskDate = parseDateObj(task.date) || today;
-  // 若任務原定日期已早於今天，則從「今天」開始往後掃描 4 天
   const baseDate = (taskDate < today) ? today : taskDate;
 
   const taskDuration = parseDurationMin(task.time);
@@ -340,7 +466,6 @@ function getRolling4DaySuggestions(task) {
   let hasEnoughFreeInWindow = false;
   const seenYmd = new Set();
 
-  // 1. 掃描基準日（第0天）至往後 4 天（共 5 天滾動視窗，跨週無縫銜接）
   for (let offset = 0; offset <= 4; offset++) {
     const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + offset);
     if (d > EXAM_END_DATE) break;
@@ -348,7 +473,8 @@ function getRolling4DaySuggestions(task) {
     seenYmd.add(ymd);
 
     const wd = '日一二三四五六'[d.getDay()];
-    const cap = getDailyCapacity(ymd);
+    const isFriday = (d.getDay() === 5);
+    const cap = getDailyCapacity(ymd, true); // 延遲改期時納入禮拜五彈性補課天數
     const used = usedByDate[ymd] || 0;
     const free = cap - used;
     const isOrigDay = (taskDate && ymd === toYMD(taskDate));
@@ -357,20 +483,29 @@ function getRolling4DaySuggestions(task) {
     let tag = '';
     let score = free - remainMin;
     if (HOLIDAYS.has(ymd)) {
-      tag = '國定假日休假（不建議）';
+      tag = '國定假日休假（不排課）';
       score -= 1000;
-    } else if (cap === 0) {
-      tag = '週五休息日（可當緩衝備案）';
-      score -= 300;
+    } else if (isFriday) {
+      if (free >= remainMin) {
+        tag = `★ 週五補課日｜可補 ${formatMinutes(free)}（原休息日全空）`;
+        score += 420 - offset * 10;
+        hasEnoughFreeInWindow = true;
+      } else if (free > 0) {
+        tag = `週五補課日｜剩餘 ${formatMinutes(free)}（已排 ${formatMinutes(used)}）`;
+        score += 180 - offset * 5;
+      } else {
+        tag = `週五補課已排滿 ${formatMinutes(used)}`;
+        score -= 80;
+      }
     } else if (free >= remainMin) {
-      tag = `★ 推薦｜剩餘 ${formatMinutes(free)} 空檔`;
-      score += 500 - offset * 10; // 越早補完優先度越高
+      tag = `★ 推薦｜剩餘 ${formatMinutes(free)}（上限 ${formatMinutes(cap)}）`;
+      score += 500 - offset * 10;
       hasEnoughFreeInWindow = true;
     } else if (free > 0) {
       tag = `可微超｜剩餘 ${formatMinutes(free)}（上限 ${formatMinutes(cap)}）`;
       score += 100 - offset * 5;
     } else {
-      tag = `負荷最輕參考｜已排 ${formatMinutes(used)}/${formatMinutes(cap)}`;
+      tag = `額度已滿 ${formatMinutes(used)}/${formatMinutes(cap)}`;
       score -= 100;
     }
 
@@ -385,20 +520,21 @@ function getRolling4DaySuggestions(task) {
     });
   }
 
-  // 2. 保底機制：若往後 4 天內沒有足夠完整空檔，自動往後搜尋「最近一個有足夠空檔的讀書日」
+  // 保底：若 5 天視窗內無足夠空檔，往後找最近一個額度足夠的讀書日（含禮拜五彈性補課日）
   if (!hasEnoughFreeInWindow) {
     let cursor = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + 5);
     while (cursor <= EXAM_END_DATE) {
       const ymd = toYMD(cursor);
-      const cap = getDailyCapacity(ymd);
+      const cap = getDailyCapacity(ymd, true);
       const used = usedByDate[ymd] || 0;
       const free = cap - used;
       if (cap > 0 && free >= remainMin && !seenYmd.has(ymd)) {
         const wd = '日一二三四五六'[cursor.getDay()];
+        const friLabel = (cursor.getDay() === 5) ? '週五補課保底' : '最近空檔保底';
         options.push({
           ymd,
-          label: `${cursor.getMonth() + 1}/${cursor.getDate()}（${wd}｜最近空檔保底）— ★ 推薦｜剩餘 ${formatMinutes(free)}`,
-          score: 350, // 排在微超之前或之後，確保看得到
+          label: `${cursor.getMonth() + 1}/${cursor.getDate()}（${wd}｜${friLabel}）— ★ 推薦｜剩餘 ${formatMinutes(free)}`,
+          score: 350,
           free,
           cap
         });
@@ -408,58 +544,105 @@ function getRolling4DaySuggestions(task) {
     }
   }
 
-  // 依推薦程度排序，最佳建議排第一
   options.sort((a, b) => b.score - a.score);
   return { options, remainMin };
 }
 
-// 方案 2 進階功能：整批進度往後順延 1 個有效讀書日（Ripple Shift）
-async function rippleShiftFromDate(anchorDateStr) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const startDate = anchorDateStr ? (parseDateObj(anchorDateStr) || today) : today;
-  const startYmd = toYMD(startDate);
+// 依每日可讀書時數與休假規則計算「依額度順延」（支援選擇是否將禮拜五納入彈性補課日）
+function computeCapacityAwareShift(startDate, includeFriday = true) {
+  const affected = tasks
+    .filter(t => {
+      if (t.status !== 'todo' && t.status !== 'delayed') return false;
+      const d = parseDateObj(t.date);
+      return d && d >= startDate;
+    })
+    .sort((a, b) => {
+      const da = parseDateObj(a.date);
+      const db = parseDateObj(b.date);
+      if (da - db !== 0) return da - db;
+      return a.id - b.id;
+    });
 
-  // 找出所有日期 >= startDate 的「未完成(todo)」或「延遲(delayed)」任務
-  const affected = tasks.filter(t => {
-    if (t.status !== 'todo' && t.status !== 'delayed') return false;
-    const d = parseDateObj(t.date);
-    return d && d >= startDate;
+  if (affected.length === 0) return [];
+
+  const usedByDate = {};
+  const affectedIds = new Set(affected.map(x => x.id));
+  tasks.forEach(t => {
+    if (affectedIds.has(t.id)) return;
+    if (t.status === 'todo' && t.date) {
+      const d = parseDateObj(t.date);
+      if (d) {
+        const ymd = toYMD(d);
+        usedByDate[ymd] = (usedByDate[ymd] || 0) + parseDurationMin(t.time);
+      }
+    }
   });
 
-  if (affected.length === 0) {
-    alert(`${formatDate(startYmd)} 之後目前沒有可順延的未完成項目！`);
-    return;
-  }
+  const changes = [];
+  affected.forEach(t => {
+    const origDate = parseDateObj(t.date) || startDate;
+    const durMin = Math.max(10, parseDurationMin(t.time));
+    let cursor = new Date(origDate.getFullYear(), origDate.getMonth(), origDate.getDate() + 1);
+    let chosenYmd = null;
+    let fallbackYmd = null;
 
-  const ok = confirm(
-    `確定要將【${formatDate(startYmd)} 起】的共 ${affected.length} 筆待完成進度，整體往後順延 1 個讀書日嗎？
+    while (cursor <= EXAM_END_DATE) {
+      const ymd = toYMD(cursor);
+      const cap = getDailyCapacity(ymd, includeFriday);
+      const used = usedByDate[ymd] || 0;
+      if (cap > 0) {
+        if (!fallbackYmd) fallbackYmd = ymd;
+        const effectiveCap = (cursor.getDay() === 4) ? cap + 5 : cap + 15;
+        if (used + durMin <= effectiveCap) {
+          chosenYmd = ymd;
+          break;
+        }
+      }
+      cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1);
+    }
 
-` +
-    `• 自動跳過週五休息日與國定假日（12/25~27、12/31）
-` +
-    `• 操作後仍可按底部「‹ 上一步」一鍵還原`
-  );
-  if (!ok) return;
+    const finalYmd = chosenYmd || fallbackYmd || toYMD(EXAM_END_DATE);
+    usedByDate[finalYmd] = (usedByDate[finalYmd] || 0) + durMin;
 
-  // 記錄整批修改快照以支援 Undo/Redo
-  const batchChanges = affected.map(t => {
-    const oldDateObj = parseDateObj(t.date);
-    const newDateObj = getNextValidStudyDate(oldDateObj);
-    const newYmd = toYMD(newDateObj);
-    return {
+    changes.push({
       id: t.id,
       fromStatus: t.status,
       toStatus: 'todo',
       fromDate: t.date,
-      toDate: newYmd
-    };
+      toDate: finalYmd
+    });
   });
 
-  undoStack.push({ type: 'batch', changes: batchChanges });
+  return changes;
+}
+
+async function capacityShiftFromDate(anchorDateStr) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const startDate = anchorDateStr ? (parseDateObj(anchorDateStr) || today) : today;
+  const changes = computeCapacityAwareShift(startDate, true);
+
+  if (changes.length === 0) {
+    alert(`${formatDate(toYMD(startDate))} 之後目前沒有可順延的未完成項目！`);
+    return;
+  }
+
+  const ok = confirm(
+    `確定要將【${formatDate(toYMD(startDate))} 起】共 ${changes.length} 筆待完成進度，依每日可讀書時數重新往後順延嗎？
+
+` +
+    `• 週一～三 2h / 週四羽球 1h / 週五納入彈性補課(1.5h) / 週末 3h
+` +
+    `• 自動跳過 12/25~27、12/31、2/4~2/10 休假日
+` +
+    `• 操作後仍可按底部「‹ 上一步」還原`
+  );
+  if (!ok) return;
+
+  undoStack.push({ type: 'batch', changes });
   redoStack = [];
-  await applyBatchChanges(batchChanges, false);
-  refreshUndoBar(`已將 ${batchChanges.length} 筆進度整體順延 1 日`);
+  await applyBatchChanges(changes, false);
+  refreshUndoBar(`已依每日額度順延 ${changes.length} 筆進度`);
 }
 
 async function applyBatchChanges(changes, isUndo) {
@@ -478,12 +661,11 @@ async function applyBatchChanges(changes, isUndo) {
   render();
   document.getElementById('loading').style.display = 'block';
   try {
-    // 優先嘗試呼叫 Apps Script 的 batchUpdate，若後端尚未更新則自動降級逐筆非同步更新
     const res = await fetch(`${API_URL}?action=batchUpdate&data=${encodeURIComponent(JSON.stringify(updatesPayload))}`);
     const txt = await res.text();
     if (!txt || txt.indexOf('OK') === -1) {
-      // 逐筆 fallback 確保相容舊版 GAS
       for (const u of updatesPayload) {
+        await fetch(`${API_URL}?action=updateDate&id=${u.id}&date=${encodeURIComponent(u.date)}`);
         await fetch(`${API_URL}?action=updateStatus&id=${u.id}&status=${encodeURIComponent(u.status)}&date=${encodeURIComponent(u.date)}`);
       }
     }
@@ -494,18 +676,86 @@ async function applyBatchChanges(changes, isUndo) {
   }
 }
 
+// Gemini API 設定與呼叫功能
+function openGeminiModal() {
+  document.getElementById('gemini-key-input').value = localStorage.getItem(GEMINI_STORAGE_KEY) || '';
+  document.getElementById('gemini-modal').classList.add('show');
+}
+function closeGeminiModal() {
+  document.getElementById('gemini-modal').classList.remove('show');
+}
+function saveGeminiKey() {
+  const k = document.getElementById('gemini-key-input').value.trim();
+  if (k) {
+    localStorage.setItem(GEMINI_STORAGE_KEY, k);
+  } else {
+    localStorage.removeItem(GEMINI_STORAGE_KEY);
+  }
+  closeGeminiModal();
+  alert('Gemini API Key 設定已更新');
+}
+
+async function askGeminiForTask(taskId) {
+  const apiKey = localStorage.getItem(GEMINI_STORAGE_KEY);
+  if (!apiKey) {
+    openGeminiModal();
+    return;
+  }
+  const t = tasks.find(x => x.id === taskId);
+  if (!t) return;
+
+  const { options, remainMin } = getRolling4DaySuggestions(t);
+  const topCandidates = options.slice(0, 5).map(o => o.label).join('；');
+
+  geminiAdviceMap[taskId] = '✨ 正在請 Gemini 依你的每日工時與休假規則分析最佳調整日期...';
+  render();
+
+  const prompt =
+    `你是中華電信「電信網路建設與維運」備考排程顧問。考生目前延遲了以下課程：
+` +
+    `- 科目：${t.subject}
+- 單元：${t.title}
+- 原定日期：${t.date || '未指定'}
+` +
+    `- 預估剩餘時間：約 ${formatMinutes(remainMin)}
+` +
+    `- 可讀書時間規則：週一～三 2h、週四打羽球 1h、週五平時休息但延遲時可納入補課日(約1.5h)、週末 3h；休假日包含 12/25~12/27、12/31、2/4~2/10，考試日 2027/1/31。
+` +
+    `- 系統候選日期：${topCandidates}
+` +
+    `請用繁體中文給出精簡 2～3 句建議：明確指出建議改期到哪一天、原因（額度/科目輪流），以及若當天仍沒唸完的備案。`;
+
+  try {
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }]
+        })
+      }
+    );
+    const data = await resp.json();
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '無法取得 Gemini 回覆，請檢查 API Key 或網路。';
+    geminiAdviceMap[taskId] = '✨ Gemini 建議：
+' + text.trim();
+  } catch (err) {
+    geminiAdviceMap[taskId] = '⚠️ 呼叫 Gemini API 失敗，請確認 API Key 是否正確。';
+  }
+  render();
+}
+
 function updateCountdown() {
-  const examDate = new Date(2027, 0, 31);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const diffDays = Math.ceil((examDate - today) / (1000 * 60 * 60 * 24));
+  const diffDays = Math.ceil((EXAM_DATE - today) / (1000 * 60 * 60 * 24));
   const el = document.getElementById('exam-countdown');
   if (el) {
-    el.textContent = diffDays > 0 ? `距 1/31 考試 ${diffDays} 天` : '考試日 1/31';
+    el.textContent = diffDays > 0 ? `考試 1/31（剩 ${diffDays} 天）` : '考試日 1/31';
   }
 }
 
-// 輔助函數：用來產生 00~59 的選單選項
 function getOptions(max, selectedValue) {
   let opts = '';
   for(let i = 0; i <= max; i++) {
@@ -534,7 +784,16 @@ async function loadData() {
 const STATUS_LABEL = { todo: '未完成', delayed: '延遲', done: '已完成' };
 let undoStack = [], redoStack = [];
 
-// 實際套用單筆狀態與日期並同步雲端
+// 獨立呼叫 Apps Script 的 updateDate 同步日期
+async function syncDateToSheet(id, newDate) {
+  if (!newDate) return;
+  try {
+    await fetch(`${API_URL}?action=updateDate&id=${id}&date=${encodeURIComponent(newDate)}`);
+  } catch (e) {
+    console.error("日期同步失敗", e);
+  }
+}
+
 async function applyStatus(id, newStatus, newDate = null) {
   const t = tasks.find(x => x.id === id);
   if (!t) return;
@@ -544,6 +803,10 @@ async function applyStatus(id, newStatus, newDate = null) {
   
   const sheetStatus = { 'todo': '未完成', 'delayed': '延遲待完成', 'done': '已完成' }[newStatus];
   try {
+    if (newDate) {
+      // 明確呼叫 updateDate 寫入新日期，同時呼叫 updateStatus 更新狀態
+      await syncDateToSheet(id, newDate);
+    }
     let url = `${API_URL}?action=updateStatus&id=${id}&status=${encodeURIComponent(sheetStatus)}`;
     if (newDate) {
       url += `&date=${encodeURIComponent(newDate)}`;
@@ -554,7 +817,6 @@ async function applyStatus(id, newStatus, newDate = null) {
   }
 }
 
-// 一鍵將延遲項目調整至指定日期並回歸未完成
 function confirmReschedule(id) {
   const sel = document.getElementById(`reschedule-sel-${id}`);
   if (!sel) return;
@@ -580,7 +842,6 @@ function refreshUndoBar(msg) {
   if (msg) document.getElementById('undo-msg').textContent = msg;
 }
 
-// 一般操作（按鈕呼叫）：記錄到歷史，之後可以上一步
 function updateStatus(id, newStatus) {
   const t = tasks.find(x => x.id === id);
   if (!t || t.status === newStatus) return;
@@ -593,7 +854,6 @@ function updateStatus(id, newStatus) {
   }
 }
 
-// 上一步：支援單筆與整批順延還原
 async function undo() {
   const a = undoStack.pop();
   if (!a) return;
@@ -609,7 +869,6 @@ async function undo() {
   focusTask(a.id, a.from);
 }
 
-// 下一步：支援單筆與整批順延重做
 async function redo() {
   const a = redoStack.pop();
   if (!a) return;
@@ -630,7 +889,6 @@ function showTab(name) {
   document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === name));
 }
 
-// 切換到項目所在分頁、捲動到該卡片並短暫標示
 function focusTask(id, status) {
   showTab(status);
   const el = document.getElementById('card-' + id);
@@ -644,7 +902,6 @@ let timeoutTimer;
 async function syncTime(id, field, val) {
   const t = tasks.find(x => x.id === id);
   t[field] = parseInt(val) || 0;
-  // 若在延遲分頁更新已看時間，重新計算剩餘時數建議
   if (t.status === 'delayed') render();
   
   clearTimeout(timeoutTimer);
@@ -663,7 +920,6 @@ function render() {
   
   let counts = { todo: 0, delayed: 0, done: 0 };
 
-  // 未完成與延遲依日期由近到遠排序；已完成依日期由新到舊（無日期排後）
   const sortedTasks = [...tasks].sort((a, b) => {
     const da = parseDateObj(a.date);
     const db = parseDateObj(b.date);
@@ -698,6 +954,10 @@ function render() {
       const { options, remainMin } = getRolling4DaySuggestions(t);
       const optsHtml = options.map(o => `<option value="${o.ymd}">${o.label}</option>`).join('');
       const anchorYmd = t.date ? toYMD(parseDateObj(t.date)) : toYMD(new Date());
+      const aiBoxHtml = geminiAdviceMap[t.id]
+        ? `<div class="gemini-advice-box">${geminiAdviceMap[t.id]}</div>`
+        : '';
+
       html += `<div class="delay-panel">
         <div class="time-picker">
           📍 看到
@@ -713,17 +973,19 @@ function render() {
         </div>
         <div class="reschedule-box">
           <div class="reschedule-title">
-            <span>💡 往後 4 天動態調度（剩餘約 ${formatMinutes(remainMin)}）</span>
+            <span>💡 往後 4 天動態調度（含週五補課｜剩餘約 ${formatMinutes(remainMin)}）</span>
+            <button class="btn btn-gemini" onclick="askGeminiForTask(${t.id})">✨ 請 Gemini 建議</button>
           </div>
-          <div class="reschedule-hint">已自動跨週掃描往後 4 天（含最近空檔保底）的工時上限與剩餘空檔，請選擇要改期的日期：</div>
+          <div class="reschedule-hint">已納入禮拜五作為彈性補課日，並避開 12/25~27、12/31、2/4~2/10 休假日：</div>
           <div class="reschedule-row">
             <select id="reschedule-sel-${t.id}">${optsHtml}</select>
             <button class="btn btn-reschedule" onclick="confirmReschedule(${t.id})">單科改期</button>
           </div>
+          ${aiBoxHtml}
         </div>
         <div class="ripple-bar">
-          <span class="ripple-text">若整天都沒空唸書，可將 <b>${formatDate(anchorYmd)}</b> 起所有未完成課表整體往後順延 1 個讀書日：</span>
-          <button class="btn btn-ripple" onclick="rippleShiftFromDate('${anchorYmd}')">⏭ 整批順延1日</button>
+          <span class="ripple-text">若整天沒空，依每日可讀書額度（含週五彈性補課）將 <b>${formatDate(anchorYmd)}</b> 起未完成進度往後順延：</span>
+          <button class="btn btn-ripple" onclick="capacityShiftFromDate('${anchorYmd}')">⏭ 依額度順延</button>
         </div>
       </div>
       <div class="controls">
@@ -739,7 +1001,6 @@ function render() {
     document.getElementById(t.status).innerHTML += html;
   });
 
-  // 空清單提示
   ['todo', 'delayed', 'done'].forEach(k => {
     if (counts[k] === 0 && tasks.length > 0) {
       document.getElementById(k).innerHTML = `<div class="empty">${emptyText[k]}</div>`;
@@ -754,6 +1015,8 @@ function render() {
   let pct = total === 0 ? 0 : Math.round((counts.done / total) * 100);
   document.getElementById('progress-text').innerText = `${counts.done} / ${total}（${pct}%）`;
   document.getElementById('progress-fill').style.width = pct + '%';
+
+  updateTopKpis(counts);
 }
 
 document.querySelectorAll('.tab').forEach(btn => {
