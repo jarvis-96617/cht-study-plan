@@ -352,7 +352,7 @@
         <input type="date" id="planner-target-date" min="2026-12-08" max="2027-01-30">
       </div>
     </div>
-    <div class="plan-preview-box" id="planner-preview">請設定「抓取起始日」與「延遲到哪天開始排」，點擊「✨ 請 Gemini 規劃」預覽（若遇尖峰忙線會自動切換備援模型）。</div>
+    <div class="plan-preview-box" id="planner-preview">請設定「抓取起始日」與「延遲到哪天開始排」，點擊「✨ 請 Gemini 規劃」預覽（採用最新 Gemini 4 Hydrogen / Neon 與 Gemini 3.8 Flash）。</div>
     <div class="controls">
       <button class="btn btn-undelay" onclick="closeGeminiPlannerModal()">關閉</button>
       <button class="btn btn-gemini" id="btn-run-planner" onclick="runGeminiFullPlan()">✨ 請 Gemini 規劃</button>
@@ -641,11 +641,13 @@ function maskKey(k) {
   return `${k.slice(0, 6)}...${k.slice(-4)}`;
 }
 
-// ⭐ 內建「多模型自動備援 + 重試」：
-// 依序嘗試 gemini-2.5-flash -> gemini-2.5-flash-lite -> gemini-2.0-flash
-// 當遇到 503 UNAVAILABLE（暫時高負載）或 429 時自動等待並切換下一模型，徹底解決高負載失敗！
+// ⭐ 使用目前最新穩定版模型並支援自動備援：
+// 1. gemini-4-hydrogen（最新預設通用主力模型，同時支援免費與付費層）
+// 2. gemini-3.8-flash（最新 Flash 模型，2026/09 發布）
+// 3. gemini-4-neon（最新高速進階模型）
+// 4. gemini-3.5-flash-lite（超低延遲輕量備援）
 async function callGeminiAPI(apiKey, promptText, requireJson = false) {
-  const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+  const models = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-4-neon', 'gemini-3.5-flash-lite'];
   const payload = {
     contents: [{ parts: [{ text: promptText }] }]
   };
@@ -677,9 +679,9 @@ async function callGeminiAPI(apiKey, promptText, requireJson = false) {
         if (resp.status === 403 || errStatus === 'PERMISSION_DENIED') {
           throw lastError;
         }
-        // 遇到 503 UNAVAILABLE / 429 忙線時，稍等 800ms 自動切換下一個備援模型
+        // 遇到 503 UNAVAILABLE / 429 / 付費限定(404/400) 時，自動切換下一個可用最新模型
         if (i < models.length - 1) {
-          await new Promise(r => setTimeout(r, 800));
+          await new Promise(r => setTimeout(r, 600));
           continue;
         }
         throw lastError;
@@ -689,11 +691,11 @@ async function callGeminiAPI(apiKey, promptText, requireJson = false) {
       return text.trim();
     } catch (err) {
       lastError = err;
-      if (i < models.length - 1 && (String(err.message).indexOf('UNAVAILABLE') !== -1 || String(err.message).indexOf('503') !== -1 || String(err.message).indexOf('429') !== -1)) {
-        await new Promise(r => setTimeout(r, 800));
+      if (i < models.length - 1) {
+        await new Promise(r => setTimeout(r, 600));
         continue;
       }
-      if (i === models.length - 1) throw lastError;
+      throw lastError;
     }
   }
   throw lastError;
@@ -713,7 +715,6 @@ async function getValidGeminiKeyOrOpenModal() {
   return apiKey;
 }
 
-// 找出目前最早尚未完成（todo / delayed）的任務日期作為預設抓取起始日
 function findEarliestPendingDate(fallbackDate) {
   let earliest = null;
   tasks.forEach(t => {
@@ -729,12 +730,10 @@ function openGeminiPlannerModal(defaultFromDateStr = null) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  // 預設抓取起始日：若有傳入卡片日期則用該日，否則自動抓最早積欠日（例如 12/12）
   const fromDt = defaultFromDateStr
     ? (parseDateObj(defaultFromDateStr) || findEarliestPendingDate(today))
     : findEarliestPendingDate(today);
 
-  // 預設延遲目標起始日：預設為「今天」（若今天早於抓取日，則預設抓取日隔天）
   let targetDt = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   if (targetDt < fromDt) {
     targetDt = new Date(fromDt.getFullYear(), fromDt.getMonth(), fromDt.getDate() + 1);
@@ -769,7 +768,6 @@ async function runGeminiFullPlan() {
     return;
   }
 
-  // 1. 抓取所有原定日期 >= fromDate 的待完成／延遲任務
   const targetTasks = tasks
     .filter(t => {
       if (t.status !== 'todo' && t.status !== 'delayed') return false;
@@ -791,7 +789,6 @@ async function runGeminiFullPlan() {
     return;
   }
 
-  // 2. 計算從 targetStartDate 到 2027/01/30 的可用日期與剩餘額度（扣除未被重排的任務所佔用時間）
   const movingIds = new Set(targetTasks.map(x => x.id));
   const fixedUsedByDate = {};
   tasks.forEach(t => {
@@ -838,8 +835,8 @@ async function runGeminiFullPlan() {
   runBtn.disabled = true;
   applyBtn.style.display = 'none';
   previewEl.textContent =
-    `✨ 正在請 Gemini 將【${formatDate(toYMD(fromDate))} 起】共 ${compactTasks.length} 筆進度，` +
-    `延遲到從【${formatDate(toYMD(targetStartDate))}】開始重新規劃（遇尖峰將自動切換備援模型）...`;
+    `✨ 正在請最新 Gemini（4 Hydrogen / 3.8 Flash）將【${formatDate(toYMD(fromDate))} 起】共 ${compactTasks.length} 筆進度，` +
+    `延遲到從【${formatDate(toYMD(targetStartDate))}】開始重新規劃...`;
 
   const prompt =
     `你是中華電信「電信網路建設與維運」備考排程專家。\n` +
@@ -1048,7 +1045,7 @@ async function askGeminiForTask(taskId) {
   const topCandidates = options.slice(0, 7).map(o => o.label).join('；');
 
   geminiAdviceMap[taskId] = {
-    text: '✨ 正在請 Gemini 依你的每日工時與七天內空檔分析最佳單科改期日...',
+    text: '✨ 正在請最新 Gemini（4 Hydrogen / 3.8 Flash）分析最佳單科改期日...',
     isError: false
   };
   render();
