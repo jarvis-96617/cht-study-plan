@@ -714,24 +714,14 @@ async function runGeminiFullPlan() {
   previewEl.textContent = `✨ 正在請 Gemini 依你的每日可讀書時間重新規劃共 ${compactTasks.length} 筆進度...`;
 
   const prompt =
-    `你是中華電信「電信網路建設與維運」備考排程專家。請將以下從 ${toYMD(startDate)}（含）之後的待完成進度，依規則重新分配日期至 2027/01/30（2027/01/31 考試）：
-` +
-    `【排程規則】
-` +
-    `1. 每日可用分鐘數上限：週一～三 120分、週四羽球日 60分、週五彈性補課 90分、週六～日 180分；已排除國定假日（2026/12/25~27、2026/12/31）。
-` +
-    `2. 盡量讓每天不同科目輪流搭配，避免同一天全排同一科，並貼近每日上限（微幅超出 10~15 分可接受）。
-` +
-    `3. 保持課程原本的單元先後順序，且所有項目必須排在可用日期清單內。
-` +
-    `【可用日期清單】
-${calendarSlots.join(', ')}
-` +
-    `【待排程任務清單 (JSON)】
-${JSON.stringify(compactTasks)}
-` +
-    `請嚴格回傳一個 JSON 物件，格式如下：
-` +
+    `你是中華電信「電信網路建設與維運」備考排程專家。請將以下從 ${toYMD(startDate)}（含）之後的待完成進度，依規則重新分配日期至 2027/01/30（2027/01/31 考試）：\n` +
+    `【排程規則】\n` +
+    `1. 每日可用分鐘數上限：週一～三 120分、週四羽球日 60分、週五彈性補課 90分、週六～日 180分；已排除國定假日（2026/12/25~27、2026/12/31）。\n` +
+    `2. 盡量讓每天不同科目輪流搭配，避免同一天全排同一科，並貼近每日上限（微幅超出 10~15 分可接受）。\n` +
+    `3. 保持課程原本的單元先後順序，且所有項目必須排在可用日期清單內。\n` +
+    `【可用日期清單】\n${calendarSlots.join(', ')}\n` +
+    `【待排程任務清單 (JSON)】\n${JSON.stringify(compactTasks)}\n` +
+    `請嚴格回傳一個 JSON 物件，格式如下：\n` +
     `{"summary":"用2句繁體中文說明這次調整重點與預計完課/複習節奏","plan":[{"id":任務數字id,"date":"YYYY/MM/DD"}]}`;
 
   try {
@@ -743,8 +733,7 @@ ${JSON.stringify(compactTasks)}
     const changes = [];
     const previewLines = [];
     if (parsed.summary) {
-      previewLines.push(`💡 ${parsed.summary}
-`);
+      previewLines.push(`💡 ${parsed.summary}\n`);
     }
 
     targetTasks.forEach(t => {
@@ -766,8 +755,7 @@ ${JSON.stringify(compactTasks)}
     }
 
     pendingGeminiPlanChanges = changes;
-    previewEl.textContent = previewLines.join('
-');
+    previewEl.textContent = previewLines.join('\n');
     applyBtn.style.display = 'inline-block';
   } catch (err) {
     previewEl.textContent = `⚠️ Gemini 規劃失敗：${err.message || err}`;
@@ -892,8 +880,7 @@ async function saveAndVerifyGeminiKey(overrideKey = null, silentSuccess = false)
   } catch (err) {
     statusEl.textContent = `⚠️ Key 已更新（${maskKey(k)}），但測試失敗：${err.message || err}`;
     if (!silentSuccess) {
-      alert(`已儲存新 Key，但驗證時回傳錯誤：
-${err.message || err}`);
+      alert(`已儲存新 Key，但驗證時回傳錯誤：\n${err.message || err}`);
     }
   } finally {
     saveBtn.disabled = false;
@@ -921,32 +908,22 @@ async function askGeminiForTask(taskId) {
   render();
 
   const prompt =
-    `你是中華電信「電信網路建設與維運」備考排程顧問。考生目前延遲了以下單科課程：
-` +
-    `- 科目：${t.subject}
-- 單元：${t.title}
-- 原定日期：${t.date || '未指定'}
-` +
-    `- 預估剩餘時間：約 ${formatMinutes(remainMin)}
-` +
-    `- 可讀書時間規則：週一～三 2h、週四打羽球 1h、週五延遲時可納入彈性補課日(1.5h)、週末 3h；休假日包含 12/25~12/27、12/31，考試日 2027/1/31。
-` +
-    `- 七天內系統候選日期：${topCandidates}
-` +
+    `你是中華電信「電信網路建設與維運」備考排程顧問。考生目前延遲了以下單科課程：\n` +
+    `- 科目：${t.subject}\n- 單元：${t.title}\n- 原定日期：${t.date || '未指定'}\n` +
+    `- 預估剩餘時間：約 ${formatMinutes(remainMin)}\n` +
+    `- 可讀書時間規則：週一～三 2h、週四打羽球 1h、週五延遲時可納入彈性補課日(1.5h)、週末 3h；休假日包含 12/25~12/27、12/31，考試日 2027/1/31。\n` +
+    `- 七天內系統候選日期：${topCandidates}\n` +
     `請用繁體中文給出精簡 2～3 句建議：明確指出建議改期到哪一天、原因（工時額度與科目輪流），以及若當天仍沒唸完的備案。`;
 
   try {
     const text = await callGeminiAPI(apiKey, prompt, false);
     geminiAdviceMap[taskId] = {
-      text: '✨ Gemini 建議：
-' + text,
+      text: '✨ Gemini 建議：\n' + text,
       isError: false
     };
   } catch (err) {
     geminiAdviceMap[taskId] = {
-      text: `⚠️ Gemini API 錯誤：${err.message || err}
-
-👉 若已更換新 Key，請點右上角「🔑 Key」更新。`,
+      text: `⚠️ Gemini API 錯誤：${err.message || err}\n\n👉 若已更換新 Key，請點右上角「🔑 Key」更新。`,
       isError: true
     };
   }
