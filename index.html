@@ -253,13 +253,17 @@
       font-size: 11.5px; color: var(--green-deep); background: var(--green-bg);
       padding: 7px 10px; border-radius: 9px; margin-bottom: 10px; line-height: 1.45;
     }
+    .date-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px;
+    }
+    .date-field { display: flex; flex-direction: column; }
     .modal-card label {
-      display: block; font-size: 12px; font-weight: 700; color: var(--navy); margin-bottom: 4px;
+      display: block; font-size: 11.5px; font-weight: 700; color: var(--navy); margin-bottom: 4px;
     }
     .modal-card input[type="text"],
     .modal-card input[type="date"] {
-      width: 100%; padding: 9px 10px; border-radius: 10px; border: 1px solid #cbd2df;
-      font-size: 13.5px; margin-bottom: 10px; font-family: inherit; background: #fffdf8; color: var(--navy);
+      width: 100%; padding: 8px 9px; border-radius: 10px; border: 1px solid #cbd2df;
+      font-size: 13px; margin-bottom: 8px; font-family: inherit; background: #fffdf8; color: var(--navy);
     }
     .plan-preview-box {
       background: #f8f6f0; border: 1px solid #e2ddd0; border-radius: 10px;
@@ -287,7 +291,7 @@
       <h1>中華電信讀書進度</h1>
     </div>
     <div class="brand-right">
-      <button class="btn-gemini-plan" onclick="openGeminiPlannerModal()" title="讓 Gemini 依每日可讀書時間重新規劃指定日期之後的進度">✨ Gemini 重排進度</button>
+      <button class="btn-gemini-plan" onclick="openGeminiPlannerModal()" title="讓 Gemini 依每日可讀書時間重新規劃進度">✨ Gemini 重排進度</button>
       <button class="btn-gemini-cfg" onclick="openGeminiModal()" title="設定或更新 Gemini API Key">🔑 Key</button>
       <span class="exam-badge" id="exam-countdown">考試 1/31</span>
     </div>
@@ -333,14 +337,22 @@
 <!-- 懸浮回到頁首按鈕 -->
 <button class="btn-scroll-top" id="btn-scroll-top" onclick="scrollToTop()" title="回到頁首">↑</button>
 
-<!-- 1. Gemini 整體重排進度視窗（指定「幾月幾號之後」往後移） -->
+<!-- 1. Gemini 整體重排進度視窗（支援「抓取哪一天起的延遲進度」＋「延遲到從哪一天開始重排」） -->
 <div class="modal-backdrop" id="planner-modal">
   <div class="modal-card">
-    <h3>✨ Gemini 智慧規劃進度（指定日期之後往後移）</h3>
-    <p>選擇起始日期後，Gemini 會依照你的規則（週一～三 2h、週四羽球 1h、週五彈性補課 1.5h、週末 3h，避開 12/25~27、12/31 休假日，且每日多科輪流）把該日及之後的所有未完成／延遲進度重新排入至 1/30 考前，並直接分批寫回試算表。</p>
-    <label for="planner-start-date">📅 從哪一天（含當天）之後開始往後重新規劃：</label>
-    <input type="date" id="planner-start-date" min="2026-12-08" max="2027-01-30">
-    <div class="plan-preview-box" id="planner-preview">請選擇日期後點擊「請 Gemini 規劃」，預覽結果後再一鍵套用。</div>
+    <h3>✨ Gemini 智慧規劃進度</h3>
+    <p>可分別指定<strong>「要抓哪一天（含）起的積欠進度」</strong>，以及<strong>「希望延遲到從哪一天開始重新排入」</strong>（例如把 12/12 起的未完成進度，延後到從 12/16 開始排入至 1/30 考前）。</p>
+    <div class="date-grid">
+      <div class="date-field">
+        <label for="planner-from-date">📌 抓取哪天起的進度：</label>
+        <input type="date" id="planner-from-date" min="2026-10-01" max="2027-01-30">
+      </div>
+      <div class="date-field">
+        <label for="planner-target-date">🚀 延遲到哪天開始排：</label>
+        <input type="date" id="planner-target-date" min="2026-12-08" max="2027-01-30">
+      </div>
+    </div>
+    <div class="plan-preview-box" id="planner-preview">請設定「抓取起始日」與「延遲到哪天開始排」，點擊「✨ 請 Gemini 規劃」預覽（若遇尖峰忙線會自動切換備援模型）。</div>
     <div class="controls">
       <button class="btn btn-undelay" onclick="closeGeminiPlannerModal()">關閉</button>
       <button class="btn btn-gemini" id="btn-run-planner" onclick="runGeminiFullPlan()">✨ 請 Gemini 規劃</button>
@@ -487,7 +499,6 @@ function updateTopKpis(counts) {
   let remainingCourseMin = 0;
 
   tasks.forEach(t => {
-    // 排除「建議不讀 (excluded)」不計入時數統計
     if (t.status === 'excluded') return;
     const dur = parseDurationMin(t.time);
     const watched = (parseInt(t.h) || 0) * 60 + (parseInt(t.m) || 0);
@@ -630,8 +641,11 @@ function maskKey(k) {
   return `${k.slice(0, 6)}...${k.slice(-4)}`;
 }
 
-// 內建遇到 UNAVAILABLE / 503 自動重試 1 次，提升尖峰時段穩定度
+// ⭐ 內建「多模型自動備援 + 重試」：
+// 依序嘗試 gemini-2.5-flash -> gemini-2.5-flash-lite -> gemini-2.0-flash
+// 當遇到 503 UNAVAILABLE（暫時高負載）或 429 時自動等待並切換下一模型，徹底解決高負載失敗！
 async function callGeminiAPI(apiKey, promptText, requireJson = false) {
+  const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
   const payload = {
     contents: [{ parts: [{ text: promptText }] }]
   };
@@ -640,29 +654,47 @@ async function callGeminiAPI(apiKey, promptText, requireJson = false) {
   }
 
   let lastError = null;
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+  for (let i = 0; i < models.length; i++) {
+    const modelName = models[i];
+    try {
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }
+      );
+      const data = await resp.json();
+      if (!resp.ok || data.error) {
+        const errStatus = data?.error?.status || `HTTP ${resp.status}`;
+        const errMsg = data?.error?.message || '未知 API 錯誤';
+        lastError = new Error(`[${modelName}] ${errStatus}：${errMsg}`);
+        // 若是金鑰無效或權限拒絕，不需換模型直接回報
+        if (resp.status === 400 && errStatus === 'INVALID_ARGUMENT' && errMsg.indexOf('API key') !== -1) {
+          throw lastError;
+        }
+        if (resp.status === 403 || errStatus === 'PERMISSION_DENIED') {
+          throw lastError;
+        }
+        // 遇到 503 UNAVAILABLE / 429 忙線時，稍等 800ms 自動切換下一個備援模型
+        if (i < models.length - 1) {
+          await new Promise(r => setTimeout(r, 800));
+          continue;
+        }
+        throw lastError;
       }
-    );
-    const data = await resp.json();
-    if (!resp.ok || data.error) {
-      const errStatus = data?.error?.status || `HTTP ${resp.status}`;
-      const errMsg = data?.error?.message || '未知 API 錯誤';
-      lastError = new Error(`${errStatus}：${errMsg}`);
-      if ((resp.status === 503 || errStatus === 'UNAVAILABLE') && attempt === 1) {
-        await new Promise(r => setTimeout(r, 1500));
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      if (!text) throw new Error(`[${modelName}] 模型未回傳文字內容`);
+      return text.trim();
+    } catch (err) {
+      lastError = err;
+      if (i < models.length - 1 && (String(err.message).indexOf('UNAVAILABLE') !== -1 || String(err.message).indexOf('503') !== -1 || String(err.message).indexOf('429') !== -1)) {
+        await new Promise(r => setTimeout(r, 800));
         continue;
       }
-      throw lastError;
+      if (i === models.length - 1) throw lastError;
     }
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    if (!text) throw new Error('模型未回傳文字內容，請重試一次。');
-    return text.trim();
   }
   throw lastError;
 }
@@ -681,13 +713,38 @@ async function getValidGeminiKeyOrOpenModal() {
   return apiKey;
 }
 
-// ===== 1. Gemini 整體重排「幾月幾號之後」進度 =====
-function openGeminiPlannerModal(defaultDateStr = null) {
+// 找出目前最早尚未完成（todo / delayed）的任務日期作為預設抓取起始日
+function findEarliestPendingDate(fallbackDate) {
+  let earliest = null;
+  tasks.forEach(t => {
+    if (t.status !== 'todo' && t.status !== 'delayed') return;
+    const d = parseDateObj(t.date);
+    if (d && (!earliest || d < earliest)) earliest = d;
+  });
+  return earliest || fallbackDate;
+}
+
+// ===== 1. Gemini 整體重排：「抓取哪天起的進度」＋「延遲到哪天開始排」 =====
+function openGeminiPlannerModal(defaultFromDateStr = null) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const targetDt = defaultDateStr ? (parseDateObj(defaultDateStr) || today) : today;
-  document.getElementById('planner-start-date').value = toInputDateVal(targetDt);
-  document.getElementById('planner-preview').textContent = '請確認起始日期後點擊「✨ 請 Gemini 規劃」，預覽調整結果後再一鍵套用。';
+
+  // 預設抓取起始日：若有傳入卡片日期則用該日，否則自動抓最早積欠日（例如 12/12）
+  const fromDt = defaultFromDateStr
+    ? (parseDateObj(defaultFromDateStr) || findEarliestPendingDate(today))
+    : findEarliestPendingDate(today);
+
+  // 預設延遲目標起始日：預設為「今天」（若今天早於抓取日，則預設抓取日隔天）
+  let targetDt = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (targetDt < fromDt) {
+    targetDt = new Date(fromDt.getFullYear(), fromDt.getMonth(), fromDt.getDate() + 1);
+  }
+  if (targetDt > EXAM_END_DATE) targetDt = EXAM_END_DATE;
+
+  document.getElementById('planner-from-date').value = toInputDateVal(fromDt);
+  document.getElementById('planner-target-date').value = toInputDateVal(targetDt);
+  document.getElementById('planner-preview').textContent =
+    `已自動帶入：抓取【${formatDate(toYMD(fromDt))} 起】的待完成進度，並從【${formatDate(toYMD(targetDt))}】開始往後重新排入。確認日期後點擊「✨ 請 Gemini 規劃」。`;
   document.getElementById('btn-apply-planner').style.display = 'none';
   pendingGeminiPlanChanges = null;
   document.getElementById('planner-modal').classList.add('show');
@@ -705,18 +762,19 @@ async function runGeminiFullPlan() {
     return;
   }
 
-  const rawDateInput = document.getElementById('planner-start-date').value;
-  const startDate = parseDateObj(rawDateInput);
-  if (!startDate) {
-    alert('請選擇有效的起始日期！');
+  const fromDate = parseDateObj(document.getElementById('planner-from-date').value);
+  const targetStartDate = parseDateObj(document.getElementById('planner-target-date').value);
+  if (!fromDate || !targetStartDate) {
+    alert('請同時選擇「抓取起始日」與「延遲到哪天開始排」！');
     return;
   }
 
+  // 1. 抓取所有原定日期 >= fromDate 的待完成／延遲任務
   const targetTasks = tasks
     .filter(t => {
       if (t.status !== 'todo' && t.status !== 'delayed') return false;
       const d = parseDateObj(t.date);
-      return !d || d >= startDate;
+      return !d || d >= fromDate;
     })
     .sort((a, b) => {
       const da = parseDateObj(a.date);
@@ -729,18 +787,34 @@ async function runGeminiFullPlan() {
     });
 
   if (targetTasks.length === 0) {
-    document.getElementById('planner-preview').textContent = `${formatDate(toYMD(startDate))}（含）之後沒有需要重新規劃的未完成或延遲項目。`;
+    document.getElementById('planner-preview').textContent = `${formatDate(toYMD(fromDate))}（含）之後沒有需要重新規劃的未完成或延遲項目。`;
     return;
   }
 
+  // 2. 計算從 targetStartDate 到 2027/01/30 的可用日期與剩餘額度（扣除未被重排的任務所佔用時間）
+  const movingIds = new Set(targetTasks.map(x => x.id));
+  const fixedUsedByDate = {};
+  tasks.forEach(t => {
+    if (movingIds.has(t.id)) return;
+    if (t.status === 'todo' && t.date) {
+      const d = parseDateObj(t.date);
+      if (d) {
+        const ymd = toYMD(d);
+        fixedUsedByDate[ymd] = (fixedUsedByDate[ymd] || 0) + parseDurationMin(t.time);
+      }
+    }
+  });
+
   const calendarSlots = [];
-  let cursor = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+  let cursor = new Date(targetStartDate.getFullYear(), targetStartDate.getMonth(), targetStartDate.getDate());
   while (cursor <= EXAM_END_DATE) {
     const ymd = toYMD(cursor);
     const cap = getDailyCapacity(ymd, true);
     if (cap > 0) {
+      const used = fixedUsedByDate[ymd] || 0;
+      const free = Math.max(0, cap - used);
       const wd = '日一二三四五六'[cursor.getDay()];
-      calendarSlots.push(`${ymd}(週${wd},上限${cap}分)`);
+      calendarSlots.push(`${ymd}(週${wd},可用${free}分/上限${cap}分)`);
     }
     cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1);
   }
@@ -763,18 +837,21 @@ async function runGeminiFullPlan() {
   const applyBtn = document.getElementById('btn-apply-planner');
   runBtn.disabled = true;
   applyBtn.style.display = 'none';
-  previewEl.textContent = `✨ 正在請 Gemini 依你的每日可讀書時間重新規劃共 ${compactTasks.length} 筆進度...`;
+  previewEl.textContent =
+    `✨ 正在請 Gemini 將【${formatDate(toYMD(fromDate))} 起】共 ${compactTasks.length} 筆進度，` +
+    `延遲到從【${formatDate(toYMD(targetStartDate))}】開始重新規劃（遇尖峰將自動切換備援模型）...`;
 
   const prompt =
-    `你是中華電信「電信網路建設與維運」備考排程專家。請將以下從 ${toYMD(startDate)}（含）之後的待完成進度，依規則重新分配日期至 2027/01/30（2027/01/31 考試）：\n` +
+    `你是中華電信「電信網路建設與維運」備考排程專家。\n` +
+    `請將以下原定在 ${toYMD(fromDate)}（含）之後的待完成進度，全部延後並重新排入【從 ${toYMD(targetStartDate)}（含）開始至 2027/01/30（2027/01/31 考試）】的可用日期中（不可排在 ${toYMD(targetStartDate)} 之前）：\n` +
     `【排程規則】\n` +
     `1. 每日可用分鐘數上限：週一～三 120分、週四羽球日 60分、週五彈性補課 90分、週六～日 180分；已排除國定假日（2026/12/25~27、2026/12/31）。\n` +
-    `2. 盡量讓每天不同科目輪流搭配，避免同一天全排同一科，並貼近每日上限（微幅超出 10~15 分可接受）。\n` +
-    `3. 保持課程原本的單元先後順序，且所有項目必須排在可用日期清單內。\n` +
-    `【可用日期清單】\n${calendarSlots.join(', ')}\n` +
+    `2. 盡量讓每天不同科目輪流搭配，避免同一天全排同一科，並貼近每日可用額度（微幅超出 10~15 分可接受）。\n` +
+    `3. 保持課程原本的單元先後順序，且所有項目必須排在下方可用日期清單內。\n` +
+    `【從 ${toYMD(targetStartDate)} 起的可用日期清單】\n${calendarSlots.join(', ')}\n` +
     `【待排程任務清單 (JSON)】\n${JSON.stringify(compactTasks)}\n` +
     `請嚴格回傳一個 JSON 物件，格式如下：\n` +
-    `{"summary":"用2句繁體中文說明這次調整重點與預計完課/複習節奏","plan":[{"id":任務數字id,"date":"YYYY/MM/DD"}]}`;
+    `{"summary":"用2句繁體中文說明從 ${toYMD(targetStartDate)} 開始重排後的節奏與完課/複習安排","plan":[{"id":任務數字id,"date":"YYYY/MM/DD"}]}`;
 
   try {
     const rawResp = await callGeminiAPI(apiKey, prompt, true);
@@ -863,7 +940,6 @@ async function applyBatchChanges(changes, isUndo) {
       const res = await fetch(`${API_URL}?action=batchUpdate&data=${encodeURIComponent(JSON.stringify(chunk))}&_t=${Date.now()}`, { cache: 'no-store' });
       const txt = await res.text();
       if (!res.ok || !txt || txt.indexOf('OK') === -1) {
-        // 該小批若未回傳 OK，自動改用單筆補寫該批
         for (const u of chunk) {
           await fetch(`${API_URL}?action=updateStatus&id=${u.id}&status=${encodeURIComponent(u.status)}&date=${encodeURIComponent(u.date || '')}&_t=${Date.now()}`, { cache: 'no-store' });
         }
@@ -1049,7 +1125,6 @@ async function loadData() {
     if (!Array.isArray(rawTasks)) {
       throw new Error(`回傳資料格式非陣列：${JSON.stringify(rawTasks).slice(0, 120)}`);
     }
-    // 支援顯示 todo / delayed / done / excluded（建議不讀獨立分頁）
     tasks = rawTasks.filter(t => t.status === 'todo' || t.status === 'delayed' || t.status === 'done' || t.status === 'excluded');
     render();
   } catch(e) {
@@ -1125,7 +1200,6 @@ function refreshUndoBar(msg) {
   if (msg) document.getElementById('undo-msg').textContent = msg;
 }
 
-// ⭐ 修正：按「標記延遲」時預設留在當前頁並可順利回到頁首，不再強制往下跳轉頁面捲軸
 function updateStatus(id, newStatus) {
   const t = tasks.find(x => x.id === id);
   if (!t || t.status === newStatus) return;
@@ -1173,7 +1247,6 @@ function showTab(name, resetScroll = true) {
   }
 }
 
-// 切換到項目所在分頁；僅在需要定位（如改期後確認或 Undo/Redo）時才捲動到該卡片
 function focusTask(id, status, shouldScroll = false) {
   showTab(status, !shouldScroll);
   const el = document.getElementById('card-' + id);
@@ -1311,7 +1384,6 @@ function render() {
   document.getElementById('count-done').innerText = counts.done;
   document.getElementById('count-excluded').innerText = counts.excluded;
   
-  // 總進度分母排除「建議不讀 (excluded)」
   let total = counts.todo + counts.delayed + counts.done;
   let pct = total === 0 ? 0 : Math.round((counts.done / total) * 100);
   document.getElementById('progress-text').innerText = `${counts.done} / ${total}（${pct}%）`;
