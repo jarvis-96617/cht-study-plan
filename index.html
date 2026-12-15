@@ -47,7 +47,7 @@
       border-bottom: 1px solid var(--line);
     }
     .brand { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 8px; flex-wrap: wrap; }
-    .brand-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-left { display: flex; align-items: center; gap: 10px; min-width: 0; cursor: pointer; }
     .brand img { width: 32px; height: 32px; border-radius: 10px; box-shadow: 0 1px 4px rgba(47,64,88,0.18); flex-shrink: 0; }
     .brand h1 { font-size: 16.5px; font-weight: 700; margin: 0; letter-spacing: 0.4px; color: var(--navy); white-space: nowrap; }
     .brand-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -88,15 +88,16 @@
 
     .tabs { display: flex; gap: 2px; background: #ebe8e1; padding: 3px; border-radius: 14px; }
     .tab {
-      flex: 1; text-align: center; padding: 8px 0; font-size: 13px; font-weight: 600;
+      flex: 1; text-align: center; padding: 8px 2px; font-size: 12.5px; font-weight: 600;
       border-radius: 11px; border: none; background: transparent; color: var(--text-light);
       cursor: pointer; transition: background 0.2s, color 0.2s, box-shadow 0.2s;
-      font-family: inherit;
+      font-family: inherit; white-space: nowrap;
     }
     .tab.active { background: var(--card); box-shadow: 0 1px 4px rgba(47,64,88,0.14); }
     .tab.active[data-target="todo"] { color: var(--navy); }
     .tab.active[data-target="delayed"] { color: var(--amber); }
     .tab.active[data-target="done"] { color: var(--green-deep); }
+    .tab.active[data-target="excluded"] { color: var(--text-light); }
 
     /* 進度條：仿 ICON 底部的膠囊進度條 */
     .progress-container { margin-top: 10px; font-size: 12px; color: var(--text-light); font-weight: 500; }
@@ -128,6 +129,15 @@
     .card.done .card-title { color: var(--text-light); font-weight: 600; text-decoration: line-through; text-decoration-color: var(--slate); }
     .card.done .subject { background: var(--green-bg); color: var(--green-deep); }
 
+    .card.excluded { background: #f8f7f3; opacity: 0.88; }
+    .card.excluded .card-title { color: var(--text-light); font-weight: 600; }
+    .card.excluded .subject { background: #e8eaef; color: #7b8496; }
+
+    .excluded-banner {
+      font-size: 11.5px; color: var(--navy-soft); background: var(--slate-bg);
+      padding: 8px 11px; border-radius: 12px; margin-bottom: 10px; line-height: 1.45;
+    }
+
     .controls { display: flex; justify-content: flex-end; gap: 8px; align-items: center; flex-wrap: wrap; }
     .btn {
       padding: 8px 14px; font-size: 12.5px; border: none; border-radius: 999px; cursor: pointer;
@@ -135,6 +145,20 @@
     }
     .btn:active { transform: scale(0.96); }
     .btn:disabled { opacity: 0.35; cursor: default; transform: none; }
+
+    /* 懸浮回到頁首按鈕 */
+    .btn-scroll-top {
+      position: fixed; right: 16px;
+      bottom: calc(74px + env(safe-area-inset-bottom, 0px)); z-index: 1050;
+      width: 40px; height: 40px; border-radius: 999px;
+      background: var(--card); color: var(--navy); border: 2px solid var(--navy);
+      font-size: 16px; font-weight: 800; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(47,64,88,0.22);
+      display: none; align-items: center; justify-content: center;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .btn-scroll-top.show { display: flex; }
+    .btn-scroll-top:active { transform: scale(0.92); }
 
     /* 底部浮動的「上一步 / 下一步」復原列 */
     .undo-bar {
@@ -250,7 +274,7 @@
 
     #loading { text-align: center; padding: 14px; font-size: 13px; color: var(--text-light); display: none; }
 
-    .tab:focus-visible, .btn:focus-visible, .btn-gemini-plan:focus-visible, .btn-gemini-cfg:focus-visible, .time-picker select:focus-visible, .reschedule-row select:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    .tab:focus-visible, .btn:focus-visible, .btn-gemini-plan:focus-visible, .btn-gemini-cfg:focus-visible, .btn-scroll-top:focus-visible, .time-picker select:focus-visible, .reschedule-row select:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
@@ -258,7 +282,7 @@
 
 <div class="header">
   <div class="brand">
-    <div class="brand-left">
+    <div class="brand-left" onclick="scrollToTop()" title="點擊回到頁首">
       <img src="icon.png" alt="">
       <h1>中華電信讀書進度</h1>
     </div>
@@ -285,6 +309,7 @@
     <button class="tab active" data-target="todo">未完成 <span id="count-todo">0</span></button>
     <button class="tab" data-target="delayed">延遲 <span id="count-delayed">0</span></button>
     <button class="tab" data-target="done">已完成 <span id="count-done">0</span></button>
+    <button class="tab" data-target="excluded">建議不讀 <span id="count-excluded">0</span></button>
   </div>
   <div class="progress-container">
     <div class="progress-label">
@@ -302,13 +327,17 @@
   <div id="todo" class="tab-content active"></div>
   <div id="delayed" class="tab-content"></div>
   <div id="done" class="tab-content"></div>
+  <div id="excluded" class="tab-content"></div>
 </div>
+
+<!-- 懸浮回到頁首按鈕 -->
+<button class="btn-scroll-top" id="btn-scroll-top" onclick="scrollToTop()" title="回到頁首">↑</button>
 
 <!-- 1. Gemini 整體重排進度視窗（指定「幾月幾號之後」往後移） -->
 <div class="modal-backdrop" id="planner-modal">
   <div class="modal-card">
     <h3>✨ Gemini 智慧規劃進度（指定日期之後往後移）</h3>
-    <p>選擇起始日期後，Gemini 會依照你的規則（週一～三 2h、週四羽球 1h、週五彈性補課 1.5h、週末 3h，避開 12/25~27、12/31 休假日，且每日多科輪流）把該日及之後的所有未完成／延遲進度重新排入至 1/30 考前，並直接同步寫回試算表。</p>
+    <p>選擇起始日期後，Gemini 會依照你的規則（週一～三 2h、週四羽球 1h、週五彈性補課 1.5h、週末 3h，避開 12/25~27、12/31 休假日，且每日多科輪流）把該日及之後的所有未完成／延遲進度重新排入至 1/30 考前，並直接分批寫回試算表。</p>
     <label for="planner-start-date">📅 從哪一天（含當天）之後開始往後重新規劃：</label>
     <input type="date" id="planner-start-date" min="2026-12-08" max="2027-01-30">
     <div class="plan-preview-box" id="planner-preview">請選擇日期後點擊「請 Gemini 規劃」，預覽結果後再一鍵套用。</div>
@@ -361,6 +390,20 @@ const HOLIDAYS = new Set([
 ]);
 const EXAM_DATE = new Date(2027, 0, 31);
 const EXAM_END_DATE = new Date(2027, 0, 30);
+
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+window.addEventListener('scroll', () => {
+  const btn = document.getElementById('btn-scroll-top');
+  if (!btn) return;
+  if (window.scrollY > 240) {
+    btn.classList.add('show');
+  } else {
+    btn.classList.remove('show');
+  }
+}, { passive: true });
 
 function getDailyCapacity(dateStr, includeFridayBuffer = false) {
   if (!dateStr || HOLIDAYS.has(dateStr)) return 0;
@@ -444,6 +487,8 @@ function updateTopKpis(counts) {
   let remainingCourseMin = 0;
 
   tasks.forEach(t => {
+    // 排除「建議不讀 (excluded)」不計入時數統計
+    if (t.status === 'excluded') return;
     const dur = parseDurationMin(t.time);
     const watched = (parseInt(t.h) || 0) * 60 + (parseInt(t.m) || 0);
     if (t.status === 'done') {
@@ -472,7 +517,7 @@ function updateTopKpis(counts) {
   }
 }
 
-// 保留原本在七天內移動的按鍵（當日 + 往後 6 天 = 共 7 天滾動視窗，含週五補課與最近空檔保底）
+// 七天內單科移動（當日 + 往後 6 天 = 共 7 天滾動視窗，含週五補課與最近空檔保底）
 function getRolling7DaySuggestions(task) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -580,12 +625,12 @@ function getRolling7DaySuggestions(task) {
   return { options, remainMin };
 }
 
-// 遮罩顯示金鑰前綴與後四碼
 function maskKey(k) {
   if (!k || k.length < 8) return k ? '已設定' : '尚未設定';
   return `${k.slice(0, 6)}...${k.slice(-4)}`;
 }
 
+// 內建遇到 UNAVAILABLE / 503 自動重試 1 次，提升尖峰時段穩定度
 async function callGeminiAPI(apiKey, promptText, requireJson = false) {
   const payload = {
     contents: [{ parts: [{ text: promptText }] }]
@@ -594,23 +639,32 @@ async function callGeminiAPI(apiKey, promptText, requireJson = false) {
     payload.generationConfig = { responseMimeType: 'application/json' };
   }
 
-  const resp = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+  let lastError = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }
+    );
+    const data = await resp.json();
+    if (!resp.ok || data.error) {
+      const errStatus = data?.error?.status || `HTTP ${resp.status}`;
+      const errMsg = data?.error?.message || '未知 API 錯誤';
+      lastError = new Error(`${errStatus}：${errMsg}`);
+      if ((resp.status === 503 || errStatus === 'UNAVAILABLE') && attempt === 1) {
+        await new Promise(r => setTimeout(r, 1500));
+        continue;
+      }
+      throw lastError;
     }
-  );
-  const data = await resp.json();
-  if (!resp.ok || data.error) {
-    const errStatus = data?.error?.status || `HTTP ${resp.status}`;
-    const errMsg = data?.error?.message || '未知 API 錯誤';
-    throw new Error(`${errStatus}：${errMsg}`);
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    if (!text) throw new Error('模型未回傳文字內容，請重試一次。');
+    return text.trim();
   }
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  if (!text) throw new Error('模型未回傳文字內容，請重試一次。');
-  return text.trim();
+  throw lastError;
 }
 
 async function getValidGeminiKeyOrOpenModal() {
@@ -633,7 +687,7 @@ function openGeminiPlannerModal(defaultDateStr = null) {
   today.setHours(0, 0, 0, 0);
   const targetDt = defaultDateStr ? (parseDateObj(defaultDateStr) || today) : today;
   document.getElementById('planner-start-date').value = toInputDateVal(targetDt);
-  document.getElementById('planner-preview').textContent = '請確認起始日期後點擊「✨ 請 Gemini 規劃」，預覽調整結果後再一鍵寫入試算表。';
+  document.getElementById('planner-preview').textContent = '請確認起始日期後點擊「✨ 請 Gemini 規劃」，預覽調整結果後再一鍵套用。';
   document.getElementById('btn-apply-planner').style.display = 'none';
   pendingGeminiPlanChanges = null;
   document.getElementById('planner-modal').classList.add('show');
@@ -658,7 +712,6 @@ async function runGeminiFullPlan() {
     return;
   }
 
-  // 找出所有該日（含）之後的未完成／延遲任務
   const targetTasks = tasks
     .filter(t => {
       if (t.status !== 'todo' && t.status !== 'delayed') return false;
@@ -680,7 +733,6 @@ async function runGeminiFullPlan() {
     return;
   }
 
-  // 列出從 startDate 到 2027/01/30 的可用日期與額度（週五納入彈性補課 90 分鐘）
   const calendarSlots = [];
   let cursor = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
   while (cursor <= EXAM_END_DATE) {
@@ -776,6 +828,7 @@ async function applyGeminiPlannedSchedule() {
   refreshUndoBar(`已套用 Gemini 規劃（${changes.length} 筆）`);
 }
 
+// ⭐ 分批寫入（每批 25 筆），避免 GET URL 過長或 Apps Script 執行逾時造成網路異常
 async function applyBatchChanges(changes, isUndo) {
   const updatesPayload = [];
   changes.forEach(c => {
@@ -785,25 +838,42 @@ async function applyBatchChanges(changes, isUndo) {
     const targetDate = isUndo ? c.fromDate : c.toDate;
     t.status = targetStatus;
     t.date = targetDate;
-    const sheetStatus = { 'todo': '未完成', 'delayed': '延遲待完成', 'done': '已完成' }[targetStatus];
+    const sheetStatus = {
+      'todo': '未完成',
+      'delayed': '延遲待完成',
+      'done': '已完成',
+      'excluded': '原AI模型建議中華電信網路維護組可以不用讀'
+    }[targetStatus];
     updatesPayload.push({ id: t.id, status: sheetStatus, date: targetDate });
   });
 
   render();
-  document.getElementById('loading').style.display = 'block';
+  const loadingEl = document.getElementById('loading');
+  loadingEl.style.display = 'block';
+
+  const CHUNK_SIZE = 25;
+  const totalChunks = Math.ceil(updatesPayload.length / CHUNK_SIZE);
+
   try {
-    const res = await fetch(`${API_URL}?action=batchUpdate&data=${encodeURIComponent(JSON.stringify(updatesPayload))}`);
-    const txt = await res.text();
-    if (!txt || txt.indexOf('OK') === -1) {
-      for (const u of updatesPayload) {
-        await fetch(`${API_URL}?action=updateDate&id=${u.id}&date=${encodeURIComponent(u.date)}`);
-        await fetch(`${API_URL}?action=updateStatus&id=${u.id}&status=${encodeURIComponent(u.status)}&date=${encodeURIComponent(u.date)}`);
+    for (let i = 0; i < updatesPayload.length; i += CHUNK_SIZE) {
+      const chunk = updatesPayload.slice(i, i + CHUNK_SIZE);
+      const chunkIdx = Math.floor(i / CHUNK_SIZE) + 1;
+      loadingEl.textContent = `🔄 同步雲端資料中（第 ${chunkIdx} / ${totalChunks} 批，共 ${updatesPayload.length} 筆）...`;
+
+      const res = await fetch(`${API_URL}?action=batchUpdate&data=${encodeURIComponent(JSON.stringify(chunk))}&_t=${Date.now()}`, { cache: 'no-store' });
+      const txt = await res.text();
+      if (!res.ok || !txt || txt.indexOf('OK') === -1) {
+        // 該小批若未回傳 OK，自動改用單筆補寫該批
+        for (const u of chunk) {
+          await fetch(`${API_URL}?action=updateStatus&id=${u.id}&status=${encodeURIComponent(u.status)}&date=${encodeURIComponent(u.date || '')}&_t=${Date.now()}`, { cache: 'no-store' });
+        }
       }
     }
   } catch (e) {
-    alert('雲端整批同步時發生網路異常，請稍後重新整理確認。');
+    alert(`雲端整批同步時發生網路異常（${e.message || e}），請稍後重新整理確認。`);
   } finally {
-    document.getElementById('loading').style.display = 'none';
+    loadingEl.textContent = '🔄 同步雲端資料中...';
+    loadingEl.style.display = 'none';
   }
 }
 
@@ -979,7 +1049,8 @@ async function loadData() {
     if (!Array.isArray(rawTasks)) {
       throw new Error(`回傳資料格式非陣列：${JSON.stringify(rawTasks).slice(0, 120)}`);
     }
-    tasks = rawTasks.filter(t => t.status === 'todo' || t.status === 'delayed' || t.status === 'done');
+    // 支援顯示 todo / delayed / done / excluded（建議不讀獨立分頁）
+    tasks = rawTasks.filter(t => t.status === 'todo' || t.status === 'delayed' || t.status === 'done' || t.status === 'excluded');
     render();
   } catch(e) {
     console.error("讀取資料失敗:", e);
@@ -990,13 +1061,13 @@ async function loadData() {
   }
 }
 
-const STATUS_LABEL = { todo: '未完成', delayed: '延遲', done: '已完成' };
+const STATUS_LABEL = { todo: '未完成', delayed: '延遲', done: '已完成', excluded: '建議不讀' };
 let undoStack = [], redoStack = [];
 
 async function syncDateToSheet(id, newDate) {
   if (!newDate) return;
   try {
-    await fetch(`${API_URL}?action=updateDate&id=${id}&date=${encodeURIComponent(newDate)}`);
+    await fetch(`${API_URL}?action=updateDate&id=${id}&date=${encodeURIComponent(newDate)}&_t=${Date.now()}`, { cache: 'no-store' });
   } catch (e) {
     console.error("日期同步失敗", e);
   }
@@ -1006,19 +1077,24 @@ async function applyStatus(id, newStatus, newDate = null) {
   const t = tasks.find(x => x.id === id);
   if (!t) return;
   t.status = newStatus;
-  if (newDate) t.date = newDate;
+  if (newDate !== null) t.date = newDate;
   render();
   
-  const sheetStatus = { 'todo': '未完成', 'delayed': '延遲待完成', 'done': '已完成' }[newStatus];
+  const sheetStatus = {
+    'todo': '未完成',
+    'delayed': '延遲待完成',
+    'done': '已完成',
+    'excluded': '原AI模型建議中華電信網路維護組可以不用讀'
+  }[newStatus];
   try {
     if (newDate) {
       await syncDateToSheet(id, newDate);
     }
-    let url = `${API_URL}?action=updateStatus&id=${id}&status=${encodeURIComponent(sheetStatus)}`;
+    let url = `${API_URL}?action=updateStatus&id=${id}&status=${encodeURIComponent(sheetStatus)}&_t=${Date.now()}`;
     if (newDate) {
       url += `&date=${encodeURIComponent(newDate)}`;
     }
-    await fetch(url);
+    await fetch(url, { cache: 'no-store' });
   } catch(e) {
     alert("雲端同步失敗，請檢查網路！");
   }
@@ -1035,7 +1111,7 @@ function confirmReschedule(id) {
   redoStack = [];
   applyStatus(id, 'todo', targetDate);
   refreshUndoBar(`「${shortTitle(t)}」單科改期至 ${formatDate(targetDate)}`);
-  focusTask(id, 'todo');
+  focusTask(id, 'todo', true);
 }
 
 function shortTitle(t) {
@@ -1049,6 +1125,7 @@ function refreshUndoBar(msg) {
   if (msg) document.getElementById('undo-msg').textContent = msg;
 }
 
+// ⭐ 修正：按「標記延遲」時預設留在當前頁並可順利回到頁首，不再強制往下跳轉頁面捲軸
 function updateStatus(id, newStatus) {
   const t = tasks.find(x => x.id === id);
   if (!t || t.status === newStatus) return;
@@ -1056,9 +1133,6 @@ function updateStatus(id, newStatus) {
   redoStack = [];
   applyStatus(id, newStatus);
   refreshUndoBar(`「${shortTitle(t)}」→ ${STATUS_LABEL[newStatus]}`);
-  if (newStatus === 'delayed') {
-    focusTask(id, 'delayed');
-  }
 }
 
 async function undo() {
@@ -1070,10 +1144,10 @@ async function undo() {
     refreshUndoBar(`已還原整批重排（${a.changes.length} 筆）`);
     return;
   }
-  applyStatus(a.id, a.from, a.fromDate || null);
+  applyStatus(a.id, a.from, a.fromDate !== undefined ? a.fromDate : null);
   const t = tasks.find(x => x.id === a.id);
   refreshUndoBar(`已還原「${shortTitle(t)}」→ ${STATUS_LABEL[a.from]}`);
-  focusTask(a.id, a.from);
+  focusTask(a.id, a.from, true);
 }
 
 async function redo() {
@@ -1085,22 +1159,28 @@ async function redo() {
     refreshUndoBar(`已重做整批重排（${a.changes.length} 筆）`);
     return;
   }
-  applyStatus(a.id, a.to, a.toDate || null);
+  applyStatus(a.id, a.to, a.toDate !== undefined ? a.toDate : null);
   const t = tasks.find(x => x.id === a.id);
   refreshUndoBar(`「${shortTitle(t)}」→ ${STATUS_LABEL[a.to]}`);
-  focusTask(a.id, a.to);
+  focusTask(a.id, a.to, true);
 }
 
-function showTab(name) {
+function showTab(name, resetScroll = true) {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.target === name));
   document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === name));
+  if (resetScroll) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 }
 
-function focusTask(id, status) {
-  showTab(status);
+// 切換到項目所在分頁；僅在需要定位（如改期後確認或 Undo/Redo）時才捲動到該卡片
+function focusTask(id, status, shouldScroll = false) {
+  showTab(status, !shouldScroll);
   const el = document.getElementById('card-' + id);
   if (el) {
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (shouldScroll) {
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
     el.classList.add('flash');
   }
 }
@@ -1114,18 +1194,24 @@ async function syncTime(id, field, val) {
   clearTimeout(timeoutTimer);
   timeoutTimer = setTimeout(async () => {
     try {
-      await fetch(`${API_URL}?action=updateTime&id=${id}&h=${t.h}&m=${t.m}&s=${t.s}`);
+      await fetch(`${API_URL}?action=updateTime&id=${id}&h=${t.h}&m=${t.m}&s=${t.s}&_t=${Date.now()}`, { cache: 'no-store' });
     } catch(e) { console.error("時間同步失敗"); }
   }, 1000);
 }
 
 function render() {
-  const emptyText = { todo: '目前進度全數達標，太棒了 🎉', delayed: '目前沒有延遲的項目', done: '還沒有完成的項目' };
+  const emptyText = {
+    todo: '目前進度全數達標，太棒了 🎉',
+    delayed: '目前沒有延遲的項目',
+    done: '還沒有完成的項目',
+    excluded: '目前沒有歸類為建議不讀的課程'
+  };
   document.getElementById('todo').innerHTML = '';
   document.getElementById('delayed').innerHTML = '';
   document.getElementById('done').innerHTML = '';
+  document.getElementById('excluded').innerHTML = '';
   
-  let counts = { todo: 0, delayed: 0, done: 0 };
+  let counts = { todo: 0, delayed: 0, done: 0, excluded: 0 };
 
   const sortedTasks = [...tasks].sort((a, b) => {
     const da = parseDateObj(a.date);
@@ -1145,7 +1231,8 @@ function render() {
   sortedTasks.forEach(t => {
     if (!counts.hasOwnProperty(t.status)) return;
     counts[t.status]++;
-    let html = `<div id="card-${t.id}" class="card ${t.status === 'done' ? 'done' : ''}">
+    const cardClass = t.status === 'done' ? 'done' : (t.status === 'excluded' ? 'excluded' : '');
+    let html = `<div id="card-${t.id}" class="card ${cardClass}">
       <div class="card-header">
         <span class="subject">${t.subject}</span>
         <span class="date-time">📅 ${formatDate(t.date)} | ⏱ ${t.time}</span>
@@ -1199,6 +1286,11 @@ function render() {
         <button class="btn btn-undelay" onclick="updateStatus(${t.id}, 'todo')">維持原日回歸</button>
         <button class="btn btn-done" onclick="updateStatus(${t.id}, 'done')">✓ 完成</button>
       </div>`;
+    } else if (t.status === 'excluded') {
+      html += `<div class="excluded-banner">📌 已歸類為「中華電信網路維護組建議不讀（過深研究所推導）」，不計入總進度與可複習時數。</div>
+      <div class="controls">
+        <button class="btn btn-undelay" onclick="updateStatus(${t.id}, 'todo')">納入必讀（轉未完成）</button>
+      </div>`;
     } else {
       html += `<div class="controls">
         <button class="btn btn-undelay" onclick="updateStatus(${t.id}, 'todo')">轉為未完成</button>
@@ -1208,7 +1300,7 @@ function render() {
     document.getElementById(t.status).innerHTML += html;
   });
 
-  ['todo', 'delayed', 'done'].forEach(k => {
+  ['todo', 'delayed', 'done', 'excluded'].forEach(k => {
     if (counts[k] === 0 && tasks.length > 0) {
       document.getElementById(k).innerHTML = `<div class="empty">${emptyText[k]}</div>`;
     }
@@ -1217,7 +1309,9 @@ function render() {
   document.getElementById('count-todo').innerText = counts.todo;
   document.getElementById('count-delayed').innerText = counts.delayed;
   document.getElementById('count-done').innerText = counts.done;
+  document.getElementById('count-excluded').innerText = counts.excluded;
   
+  // 總進度分母排除「建議不讀 (excluded)」
   let total = counts.todo + counts.delayed + counts.done;
   let pct = total === 0 ? 0 : Math.round((counts.done / total) * 100);
   document.getElementById('progress-text').innerText = `${counts.done} / ${total}（${pct}%）`;
@@ -1227,7 +1321,7 @@ function render() {
 }
 
 document.querySelectorAll('.tab').forEach(btn => {
-  btn.addEventListener('click', (e) => showTab(e.currentTarget.dataset.target));
+  btn.addEventListener('click', (e) => showTab(e.currentTarget.dataset.target, true));
 });
 
 updateCountdown();
