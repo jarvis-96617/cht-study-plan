@@ -207,7 +207,10 @@
     .gemini-advice-box {
       background: #fffdf8; border: 1px solid #e2cfa9; border-radius: 10px;
       padding: 8px 10px; font-size: 11.5px; color: var(--navy); line-height: 1.5;
-      white-space: pre-wrap;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .gemini-advice-box.error {
+      background: var(--clay-bg); border-color: #dfb4ac; color: var(--clay);
     }
 
     /* 錯誤提示條 */
@@ -299,7 +302,7 @@
 <div class="modal-backdrop" id="gemini-modal">
   <div class="modal-card">
     <h3>✨ Gemini 智慧調度設定</h3>
-    <p>Key 僅儲存在你的瀏覽器本機（localStorage），不會寫入網頁原始碼。當標記延遲時，可在卡片內一鍵呼叫 Gemini 給予依每日可讀書時數與休假日調整的建議。</p>
+    <p>Key 僅儲存在你的瀏覽器本機（localStorage），不會寫入網頁原始碼。儲存時會自動清除前後空白，當標記延遲時，可在卡片內一鍵呼叫 Gemini 給予調整建議。</p>
     <input type="password" id="gemini-key-input" placeholder="貼上你的 Gemini API Key（AIza...）">
     <div class="controls">
       <button class="btn btn-undelay" onclick="closeGeminiModal()">取消</button>
@@ -320,7 +323,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbz3PM_iuR90RG-FhmGe_tC-
 const GEMINI_STORAGE_KEY = 'cht_study_gemini_api_key';
 
 let tasks = [];
-let geminiAdviceMap = {};
+let geminiAdviceMap = {}; // task.id -> { text, isError }
 
 const WEEKLY_CAPACITY_MIN = { 0: 180, 1: 120, 2: 120, 3: 120, 4: 60, 5: 0, 6: 180 };
 const FRIDAY_DELAY_BUFFER_MIN = 90;
@@ -624,9 +627,13 @@ async function capacityShiftFromDate(anchorDateStr) {
   }
 
   const ok = confirm(
-    `確定要將【${formatDate(toYMD(startDate))} 起】共 ${changes.length} 筆待完成進度，依每日可讀書時數重新往後順延嗎？\n\n` +
-    `• 週一～三 2h / 週四羽球 1h / 週五納入彈性補課(1.5h) / 週末 3h\n` +
-    `• 自動跳過 12/25~27、12/31、2/4~2/10 休假日\n` +
+    `確定要將【${formatDate(toYMD(startDate))} 起】共 ${changes.length} 筆待完成進度，依每日可讀書時數重新往後順延嗎？
+
+` +
+    `• 週一～三 2h / 週四羽球 1h / 週五納入彈性補課(1.5h) / 週末 3h
+` +
+    `• 自動跳過 12/25~27、12/31、2/4~2/10 休假日
+` +
     `• 操作後仍可按底部「‹ 上一步」還原`
   );
   if (!ok) return;
@@ -676,7 +683,7 @@ function closeGeminiModal() {
   document.getElementById('gemini-modal').classList.remove('show');
 }
 function saveGeminiKey() {
-  const k = document.getElementById('gemini-key-input').value.trim();
+  const k = document.getElementById('gemini-key-input').value.replace(/\s+/g, '');
   if (k) {
     localStorage.setItem(GEMINI_STORAGE_KEY, k);
   } else {
@@ -687,7 +694,7 @@ function saveGeminiKey() {
 }
 
 async function askGeminiForTask(taskId) {
-  const apiKey = localStorage.getItem(GEMINI_STORAGE_KEY);
+  const apiKey = (localStorage.getItem(GEMINI_STORAGE_KEY) || '').replace(/\s+/g, '');
   if (!apiKey) {
     openGeminiModal();
     return;
@@ -698,15 +705,25 @@ async function askGeminiForTask(taskId) {
   const { options, remainMin } = getRolling4DaySuggestions(t);
   const topCandidates = options.slice(0, 5).map(o => o.label).join('；');
 
-  geminiAdviceMap[taskId] = '✨ 正在請 Gemini 依你的每日工時與休假規則分析最佳調整日期...';
+  geminiAdviceMap[taskId] = {
+    text: '✨ 正在請 Gemini 依你的每日工時與休假規則分析最佳調整日期...',
+    isError: false
+  };
   render();
 
   const prompt =
-    `你是中華電信「電信網路建設與維運」備考排程顧問。考生目前延遲了以下課程：\n` +
-    `- 科目：${t.subject}\n- 單元：${t.title}\n- 原定日期：${t.date || '未指定'}\n` +
-    `- 預估剩餘時間：約 ${formatMinutes(remainMin)}\n` +
-    `- 可讀書時間規則：週一～三 2h、週四打羽球 1h、週五平時休息但延遲時可納入補課日(約1.5h)、週末 3h；休假日包含 12/25~12/27、12/31、2/4~2/10，考試日 2027/1/31。\n` +
-    `- 系統候選日期：${topCandidates}\n` +
+    `你是中華電信「電信網路建設與維運」備考排程顧問。考生目前延遲了以下課程：
+` +
+    `- 科目：${t.subject}
+- 單元：${t.title}
+- 原定日期：${t.date || '未指定'}
+` +
+    `- 預估剩餘時間：約 ${formatMinutes(remainMin)}
+` +
+    `- 可讀書時間規則：週一～三 2h、週四打羽球 1h、週五平時休息但延遲時可納入補課日(約1.5h)、週末 3h；休假日包含 12/25~12/27、12/31、2/4~2/10，考試日 2027/1/31。
+` +
+    `- 系統候選日期：${topCandidates}
+` +
     `請用繁體中文給出精簡 2～3 句建議：明確指出建議改期到哪一天、原因（額度/科目輪流），以及若當天仍沒唸完的備案。`;
 
   try {
@@ -721,10 +738,26 @@ async function askGeminiForTask(taskId) {
       }
     );
     const data = await resp.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '無法取得 Gemini 回覆，請檢查 API Key 或網路。';
-    geminiAdviceMap[taskId] = '✨ Gemini 建議：\n' + text.trim();
+    if (!resp.ok || data.error) {
+      const errStatus = data?.error?.status || `HTTP ${resp.status}`;
+      const errMsg = data?.error?.message || '未知 API 錯誤';
+      geminiAdviceMap[taskId] = {
+        text: `⚠️ Gemini API 錯誤 (${errStatus})：${errMsg}`,
+        isError: true
+      };
+    } else {
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '模型未回傳文字內容，請重試一次。';
+      geminiAdviceMap[taskId] = {
+        text: '✨ Gemini 建議：
+' + text.trim(),
+        isError: false
+      };
+    }
   } catch (err) {
-    geminiAdviceMap[taskId] = '⚠️ 呼叫 Gemini API 失敗，請確認 API Key 是否正確。';
+    geminiAdviceMap[taskId] = {
+      text: `⚠️ 連線異常：${err.message || err}（請檢查網路連線或瀏覽器權限）`,
+      isError: true
+    };
   }
   render();
 }
@@ -763,7 +796,6 @@ async function loadData() {
   if (eb) eb.style.display = 'none';
 
   try {
-    // 加上時間戳參數避免 iOS Safari 快取舊回應
     const sep = API_URL.indexOf('?') === -1 ? '?' : '&';
     const res = await fetch(`${API_URL}${sep}_t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) {
@@ -961,8 +993,9 @@ function render() {
       const { options, remainMin } = getRolling4DaySuggestions(t);
       const optsHtml = options.map(o => `<option value="${o.ymd}">${o.label}</option>`).join('');
       const anchorYmd = t.date ? toYMD(parseDateObj(t.date)) : toYMD(new Date());
-      const aiBoxHtml = geminiAdviceMap[t.id]
-        ? `<div class="gemini-advice-box">${geminiAdviceMap[t.id]}</div>`
+      const advice = geminiAdviceMap[t.id];
+      const aiBoxHtml = advice
+        ? `<div class="gemini-advice-box ${advice.isError ? 'error' : ''}">${advice.text}</div>`
         : '';
 
       html += `<div class="delay-panel">
