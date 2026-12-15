@@ -231,7 +231,11 @@
       border: 1px solid var(--line); box-shadow: 0 12px 30px rgba(47,64,88,0.25);
     }
     .modal-card h3 { margin: 0 0 8px 0; font-size: 15px; color: var(--navy); }
-    .modal-card p { margin: 0 0 10px 0; font-size: 12px; color: var(--text-light); line-height: 1.5; }
+    .modal-card p { margin: 0 0 8px 0; font-size: 12px; color: var(--text-light); line-height: 1.5; }
+    .modal-card .auto-hint {
+      font-size: 11px; color: var(--green-deep); background: var(--green-bg);
+      padding: 6px 9px; border-radius: 8px; margin-bottom: 10px; line-height: 1.4;
+    }
     .modal-card input {
       width: 100%; padding: 9px 10px; border-radius: 10px; border: 1px solid #cbd2df;
       font-size: 13px; margin-bottom: 12px; font-family: inherit;
@@ -258,7 +262,7 @@
     </div>
     <div class="brand-right">
       <button class="btn-shift-all" onclick="capacityShiftFromDate(null)" title="依每日可讀書時數與休假規則，將今天起未完成進度往後順延">⏭ 依額度順延</button>
-      <button class="btn-gemini-cfg" onclick="openGeminiModal()" title="設定 Gemini API Key">✨ Gemini</button>
+      <button class="btn-gemini-cfg" onclick="openGeminiModal()" title="設定或自動更新 Gemini API Key">✨ Gemini</button>
       <span class="exam-badge" id="exam-countdown">考試 1/31</span>
     </div>
   </div>
@@ -298,15 +302,16 @@
   <div id="done" class="tab-content"></div>
 </div>
 
-<!-- Gemini API Key 設定視窗 -->
+<!-- Gemini API Key 設定與自動更新視窗 -->
 <div class="modal-backdrop" id="gemini-modal">
   <div class="modal-card">
-    <h3>✨ Gemini 智慧調度設定</h3>
-    <p>Key 僅儲存在你的瀏覽器本機（localStorage），不會寫入網頁原始碼。儲存時會自動清除前後空白，當標記延遲時，可在卡片內一鍵呼叫 Gemini 給予調整建議。</p>
-    <input type="password" id="gemini-key-input" placeholder="貼上你的 Gemini API Key（AIza...）">
+    <h3>✨ Gemini API Key 設定與自動更新</h3>
+    <p>Key 僅儲存在你的瀏覽器本機（localStorage），不會寫入網頁原始碼。貼上新 Key 後系統會自動驗證並更新；開啟視窗時若剪貼簿有新的 Gemini API Key（AIza...），也會自動偵測提示更新。</p>
+    <div class="auto-hint" id="gemini-key-status">目前狀態：檢查中...</div>
+    <input type="text" id="gemini-key-input" autocomplete="off" spellcheck="false" placeholder="貼上新的 Gemini API Key（AIza...）">
     <div class="controls">
       <button class="btn btn-undelay" onclick="closeGeminiModal()">取消</button>
-      <button class="btn btn-done" onclick="saveGeminiKey()">儲存設定</button>
+      <button class="btn btn-done" id="btn-save-gemini" onclick="saveAndVerifyGeminiKey()">儲存並自動更新</button>
     </div>
   </div>
 </div>
@@ -675,30 +680,139 @@ async function applyBatchChanges(changes, isUndo) {
   }
 }
 
-function openGeminiModal() {
-  document.getElementById('gemini-key-input').value = localStorage.getItem(GEMINI_STORAGE_KEY) || '';
-  document.getElementById('gemini-modal').classList.add('show');
+// 遮罩顯示金鑰前綴與後四碼，方便確認是否有更新
+function maskKey(k) {
+  if (!k || k.length < 8) return k ? '已設定' : '尚未設定';
+  return `${k.slice(0, 6)}...${k.slice(-4)}`;
 }
+
+// 驗證 API Key 是否有效
+async function verifyGeminiKey(k) {
+  const resp = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(k)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: 'ping' }] }]
+      })
+    }
+  );
+  const data = await resp.json();
+  if (!resp.ok || data.error) {
+    const errStatus = data?.error?.status || `HTTP ${resp.status}`;
+    const errMsg = data?.error?.message || '金鑰驗證失敗';
+    throw new Error(`${errStatus}：${errMsg}`);
+  }
+  return true;
+}
+
+// 自動偵測剪貼簿中的新 API Key（若有不同於已存金鑰的 AIza... 字串，自動填入並更新）
+async function autoDetectClipboardKeyIfChanged() {
+  const existing = (localStorage.getItem(GEMINI_STORAGE_KEY) || '').replace(/\s+/g, '');
+  const statusEl = document.getElementById('gemini-key-status');
+  const inputEl = document.getElementById('gemini-key-input');
+
+  if (!navigator.clipboard || !navigator.clipboard.readText) {
+    statusEl.textContent = existing ? `目前金鑰：${maskKey(existing)}（可貼上新 Key 自動更新）` : '目前尚未設定 API Key';
+    return;
+  }
+
+  try {
+    const clipText = (await navigator.clipboard.readText() || '').replace(/\s+/g, '');
+    if (clipText && /^AIza[A-Za-z0-9_-]{20,}$/.test(clipText) && clipText !== existing) {
+      inputEl.value = clipText;
+      statusEl.textContent = `偵測到剪貼簿有新 Key（${maskKey(clipText)}），正在自動更新與驗證...`;
+      await saveAndVerifyGeminiKey(clipText, true);
+      return;
+    }
+  } catch (_) {
+    // 瀏覽器未授予剪貼簿讀取權限時靜默略過，仍可手動貼上自動更新
+  }
+  statusEl.textContent = existing ? `目前金鑰：${maskKey(existing)}（貼上新 Key 可自動更新）` : '目前尚未設定 API Key';
+}
+
+function openGeminiModal() {
+  const existing = (localStorage.getItem(GEMINI_STORAGE_KEY) || '').replace(/\s+/g, '');
+  document.getElementById('gemini-key-input').value = existing;
+  document.getElementById('gemini-key-status').textContent = existing
+    ? `目前金鑰：${maskKey(existing)}`
+    : '目前尚未設定 API Key';
+  document.getElementById('gemini-modal').classList.add('show');
+  autoDetectClipboardKeyIfChanged();
+}
+
 function closeGeminiModal() {
   document.getElementById('gemini-modal').classList.remove('show');
 }
-function saveGeminiKey() {
-  const k = document.getElementById('gemini-key-input').value.replace(/\s+/g, '');
-  if (k) {
-    localStorage.setItem(GEMINI_STORAGE_KEY, k);
-  } else {
+
+// 儲存並自動驗證更新；若原本有舊的錯誤訊息，更新後自動清除錯誤狀態
+async function saveAndVerifyGeminiKey(overrideKey = null, silentSuccess = false) {
+  const rawInput = overrideKey !== null ? overrideKey : document.getElementById('gemini-key-input').value;
+  const k = String(rawInput || '').replace(/\s+/g, '');
+  const prevKey = (localStorage.getItem(GEMINI_STORAGE_KEY) || '').replace(/\s+/g, '');
+  const statusEl = document.getElementById('gemini-key-status');
+  const saveBtn = document.getElementById('btn-save-gemini');
+
+  if (!k) {
     localStorage.removeItem(GEMINI_STORAGE_KEY);
+    statusEl.textContent = '已清除 API Key';
+    if (!silentSuccess) alert('已清除 Gemini API Key');
+    return;
   }
-  closeGeminiModal();
-  alert('Gemini API Key 設定已更新');
+
+  const isUpdated = (k !== prevKey);
+  localStorage.setItem(GEMINI_STORAGE_KEY, k);
+  if (isUpdated) {
+    // 清除先前因舊 Key 造成的錯誤提示，讓下次或立即重新請求
+    geminiAdviceMap = {};
+  }
+
+  saveBtn.disabled = true;
+  statusEl.textContent = isUpdated
+    ? `偵測到 Key 已更新（${maskKey(k)}），正在自動連線測試...`
+    : `正在測試金鑰（${maskKey(k)}）...`;
+
+  try {
+    await verifyGeminiKey(k);
+    statusEl.textContent = `✅ 已更新並驗證可用（${maskKey(k)}）`;
+    render();
+    if (!silentSuccess) {
+      closeGeminiModal();
+      alert(`API Key 已${isUpdated ? '自動更新' : '儲存'}並驗證可用！`);
+    } else {
+      setTimeout(() => closeGeminiModal(), 900);
+    }
+  } catch (err) {
+    statusEl.textContent = `⚠️ Key 已更新（${maskKey(k)}），但測試失敗：${err.message || err}`;
+    if (!silentSuccess) {
+      alert(`已儲存新 Key，但驗證時回傳錯誤：
+${err.message || err}`);
+    }
+  } finally {
+    saveBtn.disabled = false;
+  }
 }
 
 async function askGeminiForTask(taskId) {
-  const apiKey = (localStorage.getItem(GEMINI_STORAGE_KEY) || '').replace(/\s+/g, '');
+  let apiKey = (localStorage.getItem(GEMINI_STORAGE_KEY) || '').replace(/\s+/g, '');
+
+  // 若尚未設定 Key，嘗試從剪貼簿自動抓一次
+  if (!apiKey && navigator.clipboard && navigator.clipboard.readText) {
+    try {
+      const clip = (await navigator.clipboard.readText() || '').replace(/\s+/g, '');
+      if (/^AIza[A-Za-z0-9_-]{20,}$/.test(clip)) {
+        apiKey = clip;
+        localStorage.setItem(GEMINI_STORAGE_KEY, apiKey);
+      }
+    } catch (_) {}
+  }
+
   if (!apiKey) {
     openGeminiModal();
     return;
   }
+
   const t = tasks.find(x => x.id === taskId);
   if (!t) return;
 
@@ -742,7 +856,9 @@ async function askGeminiForTask(taskId) {
       const errStatus = data?.error?.status || `HTTP ${resp.status}`;
       const errMsg = data?.error?.message || '未知 API 錯誤';
       geminiAdviceMap[taskId] = {
-        text: `⚠️ Gemini API 錯誤 (${errStatus})：${errMsg}`,
+        text: `⚠️ Gemini API 錯誤 (${errStatus})：${errMsg}
+
+👉 若已更換新 Key，請點右上角「✨ Gemini」更新。`,
         isError: true
       };
     } else {
