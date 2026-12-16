@@ -934,7 +934,7 @@ async function applyGeminiPlannedSchedule() {
   refreshUndoBar(`已套用智慧重排（${changes.length} 筆）`);
 }
 
-// ⭐ 分批寫入（每批 25 筆），避免 GET URL 過長或 Apps Script 執行逾時造成網路異常
+// ⭐ 分批寫入（每批 20 筆）：優先使用 POST 傳送 JSON，避免長 GET 網址被截斷；若失敗則自動改用 GET 分批重試
 async function applyBatchChanges(changes, isUndo) {
   const updatesPayload = [];
   changes.forEach(c => {
@@ -957,7 +957,7 @@ async function applyBatchChanges(changes, isUndo) {
   const loadingEl = document.getElementById('loading');
   loadingEl.style.display = 'block';
 
-  const CHUNK_SIZE = 25;
+  const CHUNK_SIZE = 20;
   const totalChunks = Math.ceil(updatesPayload.length / CHUNK_SIZE);
 
   try {
@@ -966,11 +966,33 @@ async function applyBatchChanges(changes, isUndo) {
       const chunkIdx = Math.floor(i / CHUNK_SIZE) + 1;
       loadingEl.textContent = `🔄 同步雲端資料中（第 ${chunkIdx} / ${totalChunks} 批，共 ${updatesPayload.length} 筆）...`;
 
-      const res = await fetch(`${API_URL}?action=batchUpdate&data=${encodeURIComponent(JSON.stringify(chunk))}&_t=${Date.now()}`, { cache: 'no-store' });
-      const txt = await res.text();
-      if (!res.ok || !txt || txt.indexOf('OK') === -1) {
-        for (const u of chunk) {
-          await fetch(`${API_URL}?action=updateStatus&id=${u.id}&status=${encodeURIComponent(u.status)}&date=${encodeURIComponent(u.date || '')}&_t=${Date.now()}`, { cache: 'no-store' });
+      let saved = false;
+      try {
+        const postRes = await fetch(`${API_URL}?_t=${Date.now()}`, {
+          method: 'POST',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'batchUpdate', data: chunk })
+        });
+        const postTxt = await postRes.text();
+        if (postRes.ok && postTxt && postTxt.indexOf('OK') !== -1) {
+          saved = true;
+        }
+      } catch (_) {}
+
+      if (!saved) {
+        const getRes = await fetch(
+          `${API_URL}?action=batchUpdate&data=${encodeURIComponent(JSON.stringify(chunk))}&_t=${Date.now()}`,
+          { cache: 'no-store' }
+        );
+        const getTxt = await getRes.text();
+        if (!getRes.ok || !getTxt || getTxt.indexOf('OK') === -1) {
+          for (const u of chunk) {
+            await fetch(
+              `${API_URL}?action=updateStatus&id=${u.id}&status=${encodeURIComponent(u.status)}&date=${encodeURIComponent(u.date || '')}&_t=${Date.now()}`,
+              { cache: 'no-store' }
+            );
+          }
         }
       }
     }
