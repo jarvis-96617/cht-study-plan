@@ -934,7 +934,8 @@ async function applyGeminiPlannedSchedule() {
   refreshUndoBar(`已套用智慧重排（${changes.length} 筆）`);
 }
 
-// ⭐ 分批寫入（每批 20 筆）：優先使用 POST 傳送 JSON，避免長 GET 網址被截斷；若失敗則自動改用 GET 分批重試
+// ⭐ 優先使用 POST（對應 Apps Script doPost，無網址長度上限、1 秒一次寫入全數資料），
+// 若遇舊版部署不支援 POST 則自動降級為每批 10 筆 GET 寫入，並於寫入後自動向雲端重新驗證！
 async function applyBatchChanges(changes, isUndo) {
   const updatesPayload = [];
   changes.forEach(c => {
@@ -956,48 +957,47 @@ async function applyBatchChanges(changes, isUndo) {
   render();
   const loadingEl = document.getElementById('loading');
   loadingEl.style.display = 'block';
+  loadingEl.textContent = `🔄 正在將 ${updatesPayload.length} 筆排程寫入 Google Sheet...`;
 
-  const CHUNK_SIZE = 20;
-  const totalChunks = Math.ceil(updatesPayload.length / CHUNK_SIZE);
+  let postSucceeded = false;
+  try {
+    // 使用 text/plain 避免 iOS Safari 發出 OPTIONS 預檢請求（Apps Script 不處理 OPTIONS）
+    const postRes = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'batchUpdate', data: updatesPayload })
+    });
+    const postTxt = await postRes.text();
+    if (postRes.ok && postTxt && postTxt.trim() === 'OK') {
+      postSucceeded = true;
+    }
+  } catch (postErr) {
+    console.warn('POST batchUpdate 未成功，切換為每批 10 筆 GET 備援:', postErr);
+  }
 
   try {
-    for (let i = 0; i < updatesPayload.length; i += CHUNK_SIZE) {
-      const chunk = updatesPayload.slice(i, i + CHUNK_SIZE);
-      const chunkIdx = Math.floor(i / CHUNK_SIZE) + 1;
-      loadingEl.textContent = `🔄 同步雲端資料中（第 ${chunkIdx} / ${totalChunks} 批，共 ${updatesPayload.length} 筆）...`;
+    if (!postSucceeded) {
+      const CHUNK_SIZE = 10;
+      const totalChunks = Math.ceil(updatesPayload.length / CHUNK_SIZE);
+      for (let i = 0; i < updatesPayload.length; i += CHUNK_SIZE) {
+        const chunk = updatesPayload.slice(i, i + CHUNK_SIZE);
+        const chunkIdx = Math.floor(i / CHUNK_SIZE) + 1;
+        loadingEl.textContent = `🔄 同步雲端資料中（第 ${chunkIdx} / ${totalChunks} 批，共 ${updatesPayload.length} 筆）...`;
 
-      let saved = false;
-      try {
-        const postRes = await fetch(`${API_URL}?_t=${Date.now()}`, {
-          method: 'POST',
-          cache: 'no-store',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'batchUpdate', data: chunk })
-        });
-        const postTxt = await postRes.text();
-        if (postRes.ok && postTxt && postTxt.indexOf('OK') !== -1) {
-          saved = true;
-        }
-      } catch (_) {}
-
-      if (!saved) {
-        const getRes = await fetch(
-          `${API_URL}?action=batchUpdate&data=${encodeURIComponent(JSON.stringify(chunk))}&_t=${Date.now()}`,
-          { cache: 'no-store' }
-        );
-        const getTxt = await getRes.text();
-        if (!getRes.ok || !getTxt || getTxt.indexOf('OK') === -1) {
+        const res = await fetch(`${API_URL}?action=batchUpdate&data=${encodeURIComponent(JSON.stringify(chunk))}&_t=${Date.now()}`, { cache: 'no-store' });
+        const txt = await res.text();
+        if (!res.ok || !txt || txt.indexOf('OK') === -1) {
           for (const u of chunk) {
-            await fetch(
-              `${API_URL}?action=updateStatus&id=${u.id}&status=${encodeURIComponent(u.status)}&date=${encodeURIComponent(u.date || '')}&_t=${Date.now()}`,
-              { cache: 'no-store' }
-            );
+            await fetch(`${API_URL}?action=updateStatus&id=${u.id}&status=${encodeURIComponent(u.status)}&date=${encodeURIComponent(u.date || '')}&_t=${Date.now()}`, { cache: 'no-store' });
           }
         }
       }
     }
+    // 寫入完成後，重新從雲端拉取一次確認試算表已真實存檔
+    loadingEl.textContent = '🔄 驗證雲端存檔狀態...';
+    await loadData();
   } catch (e) {
-    alert(`雲端整批同步時發生網路異常（${e.message || e}），請稍後重新整理確認。`);
+    alert(`雲端整批同步時發生異常（${e.message || e}），請確認 Apps Script 已部署為「新版本」。`);
   } finally {
     loadingEl.textContent = '🔄 同步雲端資料中...';
     loadingEl.style.display = 'none';
