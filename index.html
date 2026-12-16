@@ -494,7 +494,7 @@ function calcRemainingStudyCapacityMin() {
   let totalMin = 0;
   while (cursor <= EXAM_END_DATE) {
     const ymd = toYMD(cursor);
-    totalMin += getDailyCapacity(ymd, false);
+    totalMin += getDailyCapacity(ymd, true);
     cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1);
   }
   return totalMin;
