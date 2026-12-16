@@ -724,26 +724,37 @@ function computeInstantSmartSchedule(targetTasks, targetStartDate, fixedUsedByDa
 
     let cursor = new Date(targetStartDate.getFullYear(), targetStartDate.getMonth(), targetStartDate.getDate());
     let chosenYmd = null;
-    let fallbackYmd = null;
+    let emptyFitYmd = null;
+    let leastLoadedYmd = null;
+    let leastLoadedRatio = Infinity;
 
     while (cursor <= EXAM_END_DATE) {
       const ymd = toYMD(cursor);
       const cap = getDailyCapacity(ymd, true);
       const used = usedByDate[ymd] || 0;
       if (cap > 0) {
-        if (!fallbackYmd) fallbackYmd = ymd;
-        // 週四羽球日嚴格控制只允許 +5 分彈性，其餘讀書日允許 +15 分彈性避免零碎切割
         const allowBuffer = (cursor.getDay() === 4) ? 5 : 15;
+        // 1. 優先找「加上這堂課後仍不超標」的日子
         if (used + remain <= cap + allowBuffer) {
           chosenYmd = ymd;
           break;
+        }
+        // 2. 若單堂課就超過當天上限（例如週四 60m 遇到 84m 長課），先記下第一個「當天全空且上限 >= 該堂課」的日子（如週五 90m 或週末 180m）
+        if (!emptyFitYmd && used === 0 && cap >= remain) {
+          emptyFitYmd = ymd;
+        }
+        // 3. 若 1/30 前所有日子都已排滿（整體時數超額時），平均分散到負載比例最低的日子，避免全部擠在同一天
+        const ratio = (used + remain) / cap;
+        if (ratio < leastLoadedRatio) {
+          leastLoadedRatio = ratio;
+          leastLoadedYmd = ymd;
         }
       }
       cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1);
     }
 
     if (!chosenYmd) overflowCount++;
-    const finalYmd = chosenYmd || fallbackYmd || toYMD(EXAM_END_DATE);
+    const finalYmd = chosenYmd || emptyFitYmd || leastLoadedYmd || toYMD(EXAM_END_DATE);
     usedByDate[finalYmd] = (usedByDate[finalYmd] || 0) + remain;
 
     if (!firstScheduledDate || finalYmd < firstScheduledDate) firstScheduledDate = finalYmd;
