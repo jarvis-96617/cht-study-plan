@@ -389,7 +389,7 @@
 
 <script>
 // ⭐ 請確認此網址與您部署新版 Apps Script 時產生的「網頁應用程式網址」完全一致
-const API_URL = 'https://script.google.com/macros/s/AKfycbz3PM_iuR90RG-FhmGe_tC-RCdS7QKdFSMyiNbo4RMI5abtYyBseN4xqYJXT3NOnjf5/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbyDF83xxTMGjxUp3BU4WP3RzjGZxXDigd3QETqIyHUcSH6SyHPGlUL3VI038dsDKMy_/exec';
 const GEMINI_STORAGE_KEY = 'cht_study_gemini_api_key';
 
 let tasks = [];
@@ -1187,11 +1187,14 @@ const STATUS_LABEL = { todo: '未完成', delayed: '延遲', done: '已完成', 
 let undoStack = [], redoStack = [];
 
 async function syncDateToSheet(id, newDate) {
-  if (!newDate) return;
+  if (!newDate) return false;
   try {
-    await fetch(`${API_URL}?action=updateDate&id=${id}&date=${encodeURIComponent(newDate)}&_t=${Date.now()}`, { cache: 'no-store' });
+    const res = await fetch(`${API_URL}?action=updateDate&id=${id}&date=${encodeURIComponent(newDate)}&_t=${Date.now()}`, { cache: 'no-store' });
+    const txt = await res.text();
+    return res.ok && txt.indexOf('OK') !== -1;
   } catch (e) {
     console.error("日期同步失敗", e);
+    return false;
   }
 }
 
@@ -1216,7 +1219,11 @@ async function applyStatus(id, newStatus, newDate = null) {
     if (newDate) {
       url += `&date=${encodeURIComponent(newDate)}`;
     }
-    await fetch(url, { cache: 'no-store' });
+    const res = await fetch(url, { cache: 'no-store' });
+    const txt = await res.text();
+    if (!res.ok || txt.indexOf('OK') === -1) {
+      showErrorBanner(`⚠️ 單筆同步未確認（列 ${id}）：${txt.slice(0, 80)}。請確認 Apps Script 已部署為「新版本」。`);
+    }
   } catch(e) {
     alert("雲端同步失敗，請檢查網路！");
   }
